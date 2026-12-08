@@ -1,0 +1,78 @@
+# Pushing a tag like v0.1.0 builds the mod, attaches the files to a GitHub release,
+# and uploads to Modrinth and CurseForge when their tokens and project ids are set.
+#
+# Repository secrets:   MODRINTH_TOKEN, CURSEFORGE_TOKEN
+# Repository variables: MODRINTH_ID, CURSEFORGE_ID, MODRINTH_LITE_ID (the datapack's project)
+# A tag with a hyphen (v0.2.0-rc.1) only makes a GitHub pre-release.
+
+name: release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: check the tag matches the mod version
+        run: |
+          version=$(grep '^version=' gradle.properties | cut -d= -f2)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "${tag%%-*}" != "$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $version in gradle.properties" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "MC=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
+      - name: build and test
+        run: chmod +x ./gradlew && ./gradlew build
+      - name: package
+        run: python3 scripts/make_dist.py
+      - name: github release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Earn Your World ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md $flags
+      - name: publish mod to Modrinth and CurseForge
+        if: ${{ !contains(github.ref_name, '-') && env.MODRINTH_TOKEN != '' && vars.MODRINTH_ID != '' }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          curseforge-id: ${{ vars.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: dist/earn-your-world-${{ env.VERSION }}.jar
+          name: Earn Your World ${{ env.VERSION }}
+          version: ${{ env.VERSION }}+${{ env.MC }}
+          version-type: release
+          loaders: fabric
+          game-versions: ${{ env.MC }}
+          java: 25
+          changelog-file: CHANGELOG.md
+      - name: publish lite datapack to Modrinth
+        if: ${{ !contains(github.ref_name, '-') && env.MODRINTH_TOKEN != '' && vars.MODRINTH_LITE_ID != '' }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_LITE_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: dist/earn-your-world-lite-${{ env.VERSION }}+${{ env.MC }}.zip
+          name: Earn Your World Lite ${{ env.VERSION }}
+          version: ${{ env.VERSION }}+${{ env.MC }}
+          version-type: release
+          loaders: datapack
+          game-versions: ${{ env.MC }}
+          changelog-file: CHANGELOG.md

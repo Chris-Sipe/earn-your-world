@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -40,21 +41,24 @@ public class EywClientTest implements FabricClientGameTest {
 
 			world.getConnection().waitForChunksRender();
 			context.waitTicks(40);
-			context.takeScreenshot("01-spawn-first-person");
+			shot(context, "01-spawn-first-person");
 
+			// Gallery shots: no HUD, no command echo.
+			context.runOnClient(client -> client.gui.hud.toggle());
+			server.runCommand("gamerule send_command_feedback false");
 			server.runCommand("time set noon");
 			server.runCommand("gamemode spectator @a");
 			view(context, world, x + 14, y + 6, z + 14, x, y - 10, z);
-			context.takeScreenshot("02-single-column");
+			shot(context, "02-single-column");
 
 			server.runCommand("eyw add 30");
 			view(context, world, x + 40, y + 30, z + 40, x, y - 5, z);
-			context.takeScreenshot("03-side-31");
+			shot(context, "03-side-31");
 
 			server.runCommand("eyw add 120");
 			// Stay within the default render distance of the centre.
 			view(context, world, x + 30, y + 60, z + 30, x - 20, y - 20, z - 20);
-			context.takeScreenshot("04-side-151");
+			shot(context, "04-side-151");
 			// The tick-driven reveal, not a forced one, must have filled the chunks around the player.
 			int[] columns = server.computeOnServer(s -> new int[] {
 				solidBlocks(s.overworld(), x + 70, z + 70), solidBlocks(s.overworld(), x - 70, z - 70), solidBlocks(s.overworld(), x + 80, z)
@@ -68,8 +72,12 @@ public class EywClientTest implements FabricClientGameTest {
 			context.waitTicks(60);
 			world.getConnection().waitForChunksRender();
 			context.waitTicks(100);
-			context.takeScreenshot("05-nether-side-151-from-inside");
+			shot(context, "05-nether-side-151-from-inside");
 		}
+	}
+
+	private static void shot(final ClientGameTestContext context, final String name) {
+		context.takeScreenshot(TestScreenshotOptions.of(name).withSize(1920, 1080));
 	}
 
 	private static int solidBlocks(final ServerLevel level, final int x, final int z) {

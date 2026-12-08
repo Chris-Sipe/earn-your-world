@@ -5,6 +5,10 @@
 	"name": "Earn Your World",
 	"description": "Start on a single block in the void. Every advancement reveals more of the world.",
 	"authors": ["Chris Sipe"],
+	"contact": {
+		"sources": "https://github.com/Chris-Sipe/earn-your-world",
+		"issues": "https://github.com/Chris-Sipe/earn-your-world/issues"
+	},
 	"license": "MIT",
 	"icon": "assets/eyw/icon.png",
 	"environment": "*",

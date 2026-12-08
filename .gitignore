@@ -43,3 +43,6 @@ replay_*.log
 build-out.log
 run-out.log
 client-out.log
+
+# release files
+dist/

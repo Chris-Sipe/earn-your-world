@@ -12,6 +12,9 @@ Fabric mod, Minecraft 26.3, Java 25, Mojang names (the game is unobfuscated sinc
 | Dedicated server with real world generation | `./gradlew runServer` (world in `run/`, port 25599) |
 | Client for manual play | `./gradlew runClient` |
 | Decompile Minecraft for reading | `./gradlew genSources` |
+| Package jar, Modrinth pack and lite datapack into `dist/` | `python scripts/make_dist.py` (after a build) |
+| Regenerate the lite datapack for a new game version | `python scripts/make_datapack.py <minecraft jar>` |
+| Release | bump `version` in `gradle.properties`, update `CHANGELOG.md`, push tag `v<version>` |
 
 Screenshots from the client test land in `build/run/clientGameTest/screenshots/`. Look at them after any change to carving, revealing or lighting.
 
@@ -57,4 +60,6 @@ so each size contains the previous one.
   have not been checked in play.
 - Generation speed and memory have not been measured against vanilla.
 - The End is not affected.
-- NeoForge build, Modrinth and CurseForge listings, mod icon.
+- The lite datapack was tested from the server console (setup, growth, Nether border). It has not been tested with a real
+  player earning advancements.
+- NeoForge build. Modrinth, CurseForge and Planet Minecraft listings (copy is in `docs/launch/`).

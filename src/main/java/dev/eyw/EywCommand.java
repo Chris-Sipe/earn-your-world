@@ -4,7 +4,11 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import java.util.Set;
+import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LightLayer;
@@ -60,6 +64,13 @@ public final class EywCommand {
 				top = y;
 			}
 		}
+		Set<String> structures = new TreeSet<>();
+		for (int y = level.getMinY(); y <= level.getMaxY(); y += 2) {
+			StructureStart start = level.structureManager().getStructureWithPieceAt(pos.set(x, y, z), structure -> true);
+			if (start.isValid()) {
+				structures.add(String.valueOf(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(start.getStructure())));
+			}
+		}
 		int count = blocks;
 		int topY = top;
 		boolean stashed = chunk.hasAttached(ChunkStash.TYPE);
@@ -68,6 +79,7 @@ public final class EywCommand {
 				"Column x=" + x + ", z=" + z + " in " + level.dimension().identifier() + ": " + count + " blocks"
 					+ (count > 0 ? ", top y=" + topY : "") + ", sky light at top " + level.getBrightness(LightLayer.SKY, new BlockPos(x, Math.max(topY, level.getMinY()) + 1, z))
 					+ (stashed ? ", chunk has hidden terrain" : ", chunk fully revealed")
+					+ (structures.isEmpty() ? "" : ", structures: " + String.join(" ", structures))
 			),
 			false
 		);
