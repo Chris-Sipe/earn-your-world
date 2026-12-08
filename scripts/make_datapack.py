@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 NS = "eywlite"
+LF = chr(10)  # the game accepts CRLF, but the files should be identical on every platform
 TIERS = {"task": 1, "goal": 10, "challenge": 50, "hidden": 100}
 
 
@@ -42,16 +43,16 @@ def main():
     tags = root / "data" / "minecraft" / "tags" / "function"
     tags.mkdir(parents=True)
 
-    (root / "pack.mcmeta").write_text(json.dumps({
+    (root / "pack.mcmeta").write_text(newline=LF, data=json.dumps({
         "pack": {
             "description": "Earn Your World Lite: the world border grows with every advancement",
             "min_format": fmt,
             "max_format": fmt,
         }
     }, indent=2) + "\n")
-    (tags / "load.json").write_text(json.dumps({"values": [f"{NS}:load"]}, indent=2) + "\n")
+    (tags / "load.json").write_text(newline=LF, data=json.dumps({"values": [f"{NS}:load"]}, indent=2) + "\n")
 
-    (fn / "load.mcfunction").write_text("\n".join([
+    (fn / "load.mcfunction").write_text(newline=LF, data="\n".join([
         "scoreboard objectives add eyw dummy",
         "scoreboard objectives add eyw.done dummy",
         "scoreboard players set #two eyw 2",
@@ -65,7 +66,7 @@ def main():
         "",
     ]))
 
-    (fn / "check.mcfunction").write_text("\n".join([
+    (fn / "check.mcfunction").write_text(newline=LF, data="\n".join([
         f"schedule function {NS}:check 1s replace",
         "# The first player to stand in the Overworld fixes the centre of the world.",
         "execute unless score #ready eyw matches 1 as @a[gamemode=!spectator,limit=1,sort=arbitrary] "
@@ -75,7 +76,7 @@ def main():
         "",
     ]))
 
-    (fn / "setup.mcfunction").write_text("\n".join([
+    (fn / "setup.mcfunction").write_text(newline=LF, data="\n".join([
         "execute store result score #cx eyw run data get entity @s Pos[0] 1",
         "execute store result score #cz eyw run data get entity @s Pos[2] 1",
         "scoreboard players operation #nx eyw = #cx eyw",
@@ -95,14 +96,14 @@ def main():
         "",
     ]))
 
-    (fn / "scan.mcfunction").write_text("\n".join(
+    (fn / "scan.mcfunction").write_text(newline=LF, data="\n".join(
         f"execute unless score {adv.replace('/', '.')} eyw.done matches 1 "
         f"if entity @a[advancements={{minecraft:{adv}=true}}] "
         f"store success score {adv.replace('/', '.')} eyw.done "
         f"run scoreboard players operation #points eyw += #{tier} eyw"
         for adv, tier in advs) + "\n")
 
-    (fn / "grow.mcfunction").write_text("\n".join([
+    (fn / "grow.mcfunction").write_text(newline=LF, data="\n".join([
         "# Each block earned pushes every edge out by one.",
         "scoreboard players operation #side eyw = #points eyw",
         "scoreboard players operation #side eyw *= #two eyw",
@@ -128,7 +129,7 @@ def main():
         apply.append(f"{base.replace('$execute', '$execute if score #odd eyw matches 0')} "
                      "run worldborder center ~ ~")
         apply.append(f"$execute in minecraft:{dim} run worldborder set $(side) 1s")
-    (fn / "apply.mcfunction").write_text("\n".join(apply) + "\n")
+    (fn / "apply.mcfunction").write_text(newline=LF, data="\n".join(apply) + "\n")
 
     counts = {t: sum(1 for _, x in advs if x == t) for t in TIERS}
     print(f"data format {fmt}, {len(advs)} advancements {counts} -> {root}")
