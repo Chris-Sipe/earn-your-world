@@ -97,13 +97,23 @@ public class EywClientTest implements FabricClientGameTest {
 			server.runCommand("advancement grant @a only minecraft:adventure/adventuring_time minecraft:plains");
 			server.runCommand("advancement grant @a only minecraft:story/mine_stone");
 			context.waitTicks(20);
-			context.runOnClient(client -> client.gui.setScreen(new dev.eyw.client.EywScreen(null)));
+			context.runOnClient(client -> {
+				dev.eyw.client.ClientPrefs prefs = dev.eyw.client.ClientPrefs.get();
+				prefs.pinned.clear();
+				prefs.pinned.add("minecraft:husbandry/balanced_diet");
+				prefs.pinned.add("minecraft:story/mine_diamond");
+				prefs.hints = false;
+				prefs.sort = "POINTS";
+				client.gui.setScreen(new dev.eyw.client.EywScreen(null));
+			});
 			context.waitTicks(30);
 			shot(context, "08-list");
 			context.runOnClient(client -> client.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
 			context.waitTicks(10);
 			shot(context, "09-pause-menu");
 			context.runOnClient(client -> client.gui.setScreen(null));
+			context.waitTicks(10);
+			shot(context, "10-goals");
 		}
 	}
 

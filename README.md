@@ -101,7 +101,10 @@ With the mod installed on your own game (it always is in singleplayer):
   and each finished advancement with the blocks it earned and the new world size. It replaces the vanilla toast.
 - A small readout in the corner shows the world size and how many advancements are earned.
 - Press **J**, or use the Earn Your World button on the pause menu, for the full list: every advancement, what it is worth,
-  how far along it is, what is still missing, and whether this world can reach it yet. Click a row for details.
+  how far along it is and what is still missing. Click a row for details; sort by progress, name or points.
+- Click the star on a row to keep it on screen as a goal (up to three), top right.
+- **Hints** (off by default) adds whether this world is big enough yet for each advancement and what it is waiting for.
+  The sizes are for your world and seed, measured edge to edge like the readout.
 
 Players on a server who do not have the mod get chat messages instead.
 

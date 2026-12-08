@@ -58,6 +58,7 @@ public final class EywHud {
 		if (config.showBanner) {
 			banner(graphics, minecraft);
 		}
+		goals(graphics, minecraft);
 	}
 
 	private static void readout(final GuiGraphicsExtractor graphics, final Font font) {
@@ -134,6 +135,42 @@ public final class EywHud {
 			graphics.text(font, gain, -font.width(gain) / 2, 0, color, true);
 			graphics.pose().popMatrix();
 			graphics.text(font, total, centerX - font.width(total) / 2, y + PILL_HEIGHT + 20, WHITE, true);
+		}
+	}
+
+	/** Pinned advancements, top right, moved down when status effect icons are there. */
+	private static void goals(final GuiGraphicsExtractor graphics, final Minecraft minecraft) {
+		ClientPrefs prefs = ClientPrefs.get();
+		if (prefs.pinned.isEmpty() || ClientState.rows.isEmpty()) {
+			return;
+		}
+		Font font = minecraft.font;
+		int width = 132;
+		int x = graphics.guiWidth() - width - 2;
+		int y = minecraft.player != null && !minecraft.player.getActiveEffects().isEmpty() ? 56 : 2;
+		for (String id : prefs.pinned) {
+			Payloads.Row row = null;
+			for (Payloads.Row candidate : ClientState.rows) {
+				if (candidate.id().toString().equals(id)) {
+					row = candidate;
+					break;
+				}
+			}
+			if (row == null || row.done()) {
+				continue;
+			}
+			graphics.fill(x, y, x + width, y + 26, 0x90000000);
+			graphics.fakeItem(row.icon().create(), x + 4, y + 5);
+			graphics.text(font, fit(font, row.title().getString(), width - 28), x + 24, y + 4, WHITE, true);
+			if (row.stepsTotal() > 1) {
+				String steps = row.stepsDone() + "/" + row.stepsTotal();
+				int stepsWidth = font.width(steps);
+				graphics.text(font, steps, x + width - 4 - stepsWidth, y + 15, GRAY, true);
+				bar(graphics, x + 24, y + 17, width - 28 - stepsWidth - 6, 4, row.stepsDone() / (float)row.stepsTotal(), PILL_GOLD);
+			} else {
+				graphics.text(font, "+" + row.blocks() + (row.blocks() == 1 ? " block" : " blocks"), x + 24, y + 15, frameColor(row.frame()), true);
+			}
+			y += 28;
 		}
 	}
 

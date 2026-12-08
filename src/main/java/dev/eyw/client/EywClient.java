@@ -24,11 +24,22 @@ public class EywClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		ClientPrefs.load();
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.Status.TYPE, (payload, context) -> ClientState.status = payload);
-		ClientPlayNetworking.registerGlobalReceiver(Payloads.Banner.TYPE, (payload, context) -> ClientState.push(payload));
+		ClientPlayNetworking.registerGlobalReceiver(Payloads.Banner.TYPE, (payload, context) -> {
+			ClientState.push(payload);
+			if (!ClientPrefs.get().pinned.isEmpty()) {
+				ClientPlayNetworking.send(new Payloads.RequestRows());
+			}
+		});
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.Rows.TYPE, (payload, context) -> {
 			ClientState.rows = payload.rows();
 			ClientState.rowsVersion++;
+			// A goal that has been earned has done its job.
+			ClientPrefs prefs = ClientPrefs.get();
+			if (prefs.pinned.removeIf(id -> payload.rows().stream().anyMatch(row -> row.done() && row.id().toString().equals(id)))) {
+				prefs.save();
+			}
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> ClientState.clear());
 
@@ -36,7 +47,13 @@ public class EywClient implements ClientModInitializer {
 		HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, ID, EywHud::extract);
 
 		KeyMapping open = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.eyw.open", InputConstants.KEY_J, KeyMapping.Category.register(ID)));
+		int[] goalTicks = {0};
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			// Goals on the HUD need fresh progress; the list screen asks for its own.
+			if (ClientState.active() && !ClientPrefs.get().pinned.isEmpty() && client.player != null && ++goalTicks[0] >= 60) {
+				goalTicks[0] = 0;
+				ClientPlayNetworking.send(new Payloads.RequestRows());
+			}
 			while (open.consumeClick()) {
 				if (ClientState.active() && client.gui.screen() == null) {
 					client.gui.setScreen(new EywScreen(null));

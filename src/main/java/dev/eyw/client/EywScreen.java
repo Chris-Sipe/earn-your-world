@@ -12,6 +12,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -24,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 /** Every advancement: what it is worth, how far along it is, what is missing, and whether this world can reach it. */
 public class EywScreen extends Screen {
 	private enum Filter {
-		ALL("All"), REMAINING("Remaining"), NOW("Possible"), DONE("Done");
+		ALL("All"), REMAINING("Remaining"), DONE("Done");
 
 		final String label;
 
@@ -36,7 +37,10 @@ public class EywScreen extends Screen {
 	private static final int ROW_HEIGHT = 30;
 	/** Which build this is, so a tester can tell a fresh jar from a stale one. */
 	private static final String BUILD = FabricLoader.getInstance().getModContainer("eyw").map(mod -> "build " + mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-	private static final int LIST_TOP = 62;
+	private static final int LIST_TOP = 84;
+	private static final int STAR_WIDTH = 16;
+	private static final String[] SORTS = {"STATUS", "NAME", "POINTS"};
+	private static final String[] SORT_LABELS = {"Sort: Progress", "Sort: A to Z", "Sort: Points"};
 	private static final int RED = 0xFFFF6B6B;
 	private static final int YELLOW = 0xFFFFD83D;
 
@@ -72,7 +76,7 @@ public class EywScreen extends Screen {
 
 		this.filterButtons.clear();
 		int buttonsLeft = left + box.getWidth() + 6;
-		int buttonWidth = (width - box.getWidth() - 6 - 3 * 2) / 4;
+		int buttonWidth = (width - box.getWidth() - 6 - 2 * 2) / 3;
 		for (Filter f : Filter.values()) {
 			Button button = Button.builder(Component.literal(f.label), b -> {
 				this.filter = f;
@@ -84,7 +88,31 @@ public class EywScreen extends Screen {
 			this.addRenderableWidget(button);
 		}
 		this.updateFilterButtons();
+
+		ClientPrefs prefs = ClientPrefs.get();
+		this.addRenderableWidget(Button.builder(Component.literal(SORT_LABELS[this.sortIndex()]), b -> {
+			prefs.sort = SORTS[(this.sortIndex() + 1) % SORTS.length];
+			prefs.save();
+			b.setMessage(Component.literal(SORT_LABELS[this.sortIndex()]));
+			this.scroll = 0;
+			this.laidOutVersion = -1;
+		}).bounds(left, 60, 110, 20).build());
+		this.addRenderableWidget(Button.builder(Component.literal(prefs.hints ? "Hints: On" : "Hints: Off"), b -> {
+			prefs.hints = !prefs.hints;
+			prefs.save();
+			b.setMessage(Component.literal(prefs.hints ? "Hints: On" : "Hints: Off"));
+			this.laidOutVersion = -1;
+		}).bounds(left + 114, 60, 80, 20).tooltip(Tooltip.create(Component.literal("Shows whether this world is big enough yet for each advancement, and what it is waiting for. This gives away what is near you."))).build());
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> this.onClose()).bounds(this.width / 2 - 75, this.height - 26, 150, 20).build());
+	}
+
+	private int sortIndex() {
+		for (int i = 0; i < SORTS.length; i++) {
+			if (SORTS[i].equals(ClientPrefs.get().sort)) {
+				return i;
+			}
+		}
+		return 0;
 	}
 
 	private void updateFilterButtons() {
@@ -134,11 +162,13 @@ public class EywScreen extends Screen {
 		if (row.done()) {
 			return 4;
 		}
-		if (!row.reachable()) {
-			return 3;
-		}
-		if (row.needSide() > this.side()) {
-			return 2;
+		if (ClientPrefs.get().hints) {
+			if (!row.reachable()) {
+				return 3;
+			}
+			if (row.needSide() > this.side()) {
+				return 2;
+			}
 		}
 		return row.stepsDone() > 0 ? 0 : 1;
 	}
@@ -154,7 +184,6 @@ public class EywScreen extends Screen {
 			boolean keep = switch (this.filter) {
 				case ALL -> true;
 				case REMAINING -> group != 4;
-				case NOW -> group <= 1;
 				case DONE -> group == 4;
 			};
 			if (keep && (this.search.isEmpty() || row.title().getString().toLowerCase(Locale.ROOT).contains(this.search)
@@ -162,11 +191,13 @@ public class EywScreen extends Screen {
 				out.add(row);
 			}
 		}
-		out.sort(
-			Comparator.comparingInt(this::group)
-				.thenComparingInt(row -> this.group(row) == 2 ? row.needSide() : 0)
-				.thenComparing(row -> row.title().getString())
-		);
+		Comparator<Payloads.Row> byName = Comparator.comparing(row -> row.title().getString());
+		out.sort(switch (this.sortIndex()) {
+			case 1 -> byName;
+			// Biggest reward first, so the list reads as hidden, challenges, goals, then the rest.
+			case 2 -> Comparator.comparingInt((Payloads.Row row) -> -row.blocks()).thenComparing(byName);
+			default -> Comparator.comparingInt(this::group).thenComparingInt(row -> this.group(row) == 2 ? row.needSide() : 0).thenComparing(byName);
+		});
 		this.visible = out;
 	}
 
@@ -180,10 +211,11 @@ public class EywScreen extends Screen {
 			}
 			lines.addAll(this.font.split(Component.literal(missing.toString()).withColor(YELLOW), width));
 		}
-		if (!row.done() && !row.why().isEmpty()) {
+		boolean hints = ClientPrefs.get().hints;
+		if (hints && !row.done() && !row.why().isEmpty()) {
 			lines.addAll(this.font.split(Component.literal("Depends on: " + row.why()).withColor(EywHud.GRAY), width));
 		}
-		if (!row.checked()) {
+		if (hints && !row.checked()) {
 			lines.addAll(this.font.split(Component.literal("Not covered by the feasibility check.").withColor(EywHud.GRAY), width));
 		}
 		return lines;
@@ -216,8 +248,12 @@ public class EywScreen extends Screen {
 		if (status != null) {
 			long possible = ClientState.rows.stream().filter(row -> this.group(row) <= 1).count();
 			String summary = "World " + status.side() + " × " + status.side() + "   ·   " + status.earned() + " of " + status.total() + " earned"
-				+ (ClientState.rows.isEmpty() ? "" : "   ·   " + possible + " possible now");
+				+ (ClientState.rows.isEmpty() || !ClientPrefs.get().hints ? "" : "   ·   " + possible + " possible now");
 			graphics.centeredText(this.font, summary, this.width / 2, 22, 0xFFE0E0E0);
+		}
+		String tip = "Click a row for details. Click ☆ to keep it on screen as a goal.";
+		if (this.left() + 198 + this.font.width(tip) <= this.left() + this.contentWidth()) {
+			graphics.text(this.font, tip, this.left() + 200, 66, EywHud.GRAY, false);
 		}
 
 		int left = this.left();
@@ -265,7 +301,11 @@ public class EywScreen extends Screen {
 
 		String worth = "+" + row.blocks();
 		int worthWidth = this.font.width(worth);
-		int right = left + width - 6;
+		int right = left + width - 6 - STAR_WIDTH;
+		boolean pinned = ClientPrefs.get().pinned.contains(row.id().toString());
+		if (!row.done()) {
+			graphics.text(this.font, pinned ? "★" : "☆", left + width - STAR_WIDTH + 1, y + 10, pinned ? YELLOW : EywHud.GRAY, true);
+		}
 		graphics.text(this.font, worth, right - worthWidth, y + 5, row.done() ? EywHud.GRAY : frameColor, true);
 		int textX = left + 34;
 		graphics.text(this.font, EywHud.fit(this.font, row.title().getString(), right - worthWidth - 8 - textX), textX, y + 5, group == 3 ? EywHud.GRAY : group == 4 ? EywHud.GREEN : EywHud.WHITE, true);
@@ -282,12 +322,13 @@ public class EywScreen extends Screen {
 				stateColor = RED;
 			}
 			case 2 -> {
-				state = "Needs a world " + row.needSide() + " wide";
+				state = "This world must reach " + row.needSide() + " × " + row.needSide() + " first";
 				stateColor = YELLOW;
 			}
 			default -> {
-				state = row.checked() ? "Possible now" : "Not checked";
-				stateColor = row.checked() ? EywHud.GOAL_COLOR : EywHud.GRAY;
+				boolean hints = ClientPrefs.get().hints;
+				state = !hints ? row.stepsDone() > 0 ? "In progress" : "Not earned yet" : row.checked() ? "Possible now" : "Not checked";
+				stateColor = hints && row.checked() ? EywHud.GOAL_COLOR : EywHud.GRAY;
 			}
 		}
 		graphics.text(this.font, state, textX, y + 17, stateColor, false);
@@ -324,6 +365,10 @@ public class EywScreen extends Screen {
 		for (Payloads.Row row : this.visible) {
 			int height = this.heightOf(row);
 			if (event.y() >= y && event.y() < y + height) {
+				if (!row.done() && event.x() >= left + this.contentWidth() - 6 - STAR_WIDTH && event.y() < y + ROW_HEIGHT) {
+					ClientPrefs.get().togglePin(row.id().toString());
+					return true;
+				}
 				if (!this.expanded.remove(row.id())) {
 					this.expanded.add(row.id());
 				}
