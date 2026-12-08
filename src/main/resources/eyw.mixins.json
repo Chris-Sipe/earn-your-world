@@ -5,7 +5,8 @@
 	"mixins": [
 		"ChunkStatusTasksMixin",
 		"MinecraftServerMixin",
-		"PlayerAdvancementsMixin"
+		"PlayerAdvancementsMixin",
+		"WorldOptionsMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

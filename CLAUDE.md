@@ -14,6 +14,7 @@ Fabric mod, Minecraft 26.3, Java 25, Mojang names (the game is unobfuscated sinc
 | Put the current code into the owner's Modrinth instance | `python scripts/deploy.py` (do this after every change they will test; they then only press Play) |
 | Decompile Minecraft for reading | `./gradlew genSources` |
 | Package jar, Modrinth pack and lite datapack into `dist/` | `python scripts/make_dist.py` (after a build) |
+| Find seeds with everything in reach | `/eyw scout <count>` on `runServer` (appends to `run/eyw-scout.tsv`, ~50 seeds/s, about 1 hit in 3,000), then `python scripts/verify_seeds.py run/eyw-scout.tsv` (a real world per hit, ~1 min each) |
 | Regenerate the lite datapack for a new game version | `python scripts/make_datapack.py <minecraft jar>` |
 | Release | bump `version` in `gradle.properties`, update `CHANGELOG.md`, push tag `v<version>` |
 
@@ -37,6 +38,12 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
   `Feasibility`, then generates chunks in the best one to FEATURES status (trees and structures placed, not yet carved), picks the nearest column with enough reachable
   wood for a table and a pickaxe, and creates `EywState`. The `eyw:easy_start` game rule limits how deep the wood may be. That method only runs for brand-new worlds,
   so a world without `EywState` is never touched.
+- `VerifiedSeeds` (`eyw/seeds.json`) lists seeds with a centre from which every advancement but `nether/fast_travel` is
+  reachable. `WorldOptionsMixin` returns one of them from `WorldOptions.randomSeed()`, which the game only uses when no
+  seed was typed, and `SpawnPicker` starts such a seed at its listed centre instead of scoring candidates. `SeedScout`
+  finds candidates from noise alone through `WorldProbe.Seed` (biomes exact, structures estimated by placement grid plus
+  biome); `scripts/verify_seeds.py` then checks each in a real world. The list is only valid for the game version and
+  default block values it was made with: regenerate it after a game update.
 - `Carver` runs at the head of the chunk LIGHT step (mixin on `ChunkStatusTasks.light`). It copies the chunk's block sections
   into a `ChunkStash` attachment and clears every column outside the unlocked `Region`. LIGHT is the first point at which no
   neighbour can still write features into the chunk.

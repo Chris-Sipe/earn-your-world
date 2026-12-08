@@ -5,7 +5,8 @@ First release, for Minecraft Java 26.3 on Fabric.
 - New worlds start as a single column in the void.
 - Every advancement reveals more of the real world: 1 block for a normal advancement, 10 for a goal, 50 for a challenge, 100 for a hidden one.
 - The starting column always has wood you can reach. The "easy start" game rule keeps it within a few blocks.
-- The centre is placed where the run can reach the End, usually within a few hundred blocks of a stronghold.
+- Leave the seed box empty and the world is one where every advancement is in reach (all but Subspace Bubble, which no world this size allows). These seeds are found ahead of time and checked in real worlds.
+- With a typed seed, the centre is placed where the run can reach the End, usually within a few hundred blocks of a stronghold.
 - `/eyw feasibility` reports which advancements the world can reach and what blocks the rest.
 - A banner at the top of the screen shows progress on multi-part advancements and what each finished one earned.
 - Press J for a list of every advancement: worth, progress, what is missing, and whether this world can reach it.

@@ -77,7 +77,11 @@ public final class SpawnPicker {
 		RandomState randomState = chunkSource.randomState();
 		EywConfig config = EywConfig.get();
 		ChunkPos origin = generator.getOrigin(randomState);
-		if (config.feasibleStart) {
+		int[] verified = VerifiedSeeds.centre(level.getSeed());
+		if (config.feasibleStart && verified != null) {
+			origin = ChunkPos.containing(new BlockPos(verified[0], 64, verified[1]));
+			EarnYourWorld.LOGGER.info("This seed is on the verified list; starting near x={}, z={}", verified[0], verified[1]);
+		} else if (config.feasibleStart) {
 			origin = pickAnchor(level, origin);
 		}
 		boolean easy = config.easyStart && level.getGameRules().get(EywRules.EASY_START);
@@ -118,6 +122,9 @@ public final class SpawnPicker {
 				report.reachableCount(), report.entries().size(),
 				end != null && end.reachable() ? "opens once the world is " + end.need().side() + " wide" : "is out of reach"
 			);
+			Feasibility.blockedByReason(report).forEach((why, entries) -> EarnYourWorld.LOGGER.info(
+				"Out of reach: {} ({})", String.join(", ", entries.stream().map(e -> e.id().getPath()).toList()), why
+			));
 		}
 	}
 

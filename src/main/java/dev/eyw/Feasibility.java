@@ -32,7 +32,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -95,7 +94,7 @@ public final class Feasibility {
 	private final Shared shared;
 	private final boolean countBlocks;
 	private final ServerLevel overworld;
-	private final @Nullable ServerLevel nether;
+	private final WorldProbe probe;
 	private final int centerX;
 	private final int centerZ;
 	private final int maxSide;
@@ -108,12 +107,12 @@ public final class Feasibility {
 	private @Nullable Map<Block, int[]> blockHistograms;
 	private int blockScanSide;
 
-	private Feasibility(final MinecraftServer server, final int centerX, final int centerZ, final int maxSide, final Shared shared, final boolean countBlocks) {
+	private Feasibility(final MinecraftServer server, final int centerX, final int centerZ, final int maxSide, final Shared shared, final boolean countBlocks, final @Nullable WorldProbe probe) {
 		this.server = server;
 		this.shared = shared;
 		this.countBlocks = countBlocks;
 		this.overworld = server.overworld();
-		this.nether = EywConfig.get().affectNether ? server.getLevel(Level.NETHER) : null;
+		this.probe = probe != null ? probe : new WorldProbe.Live(server);
 		this.centerX = centerX;
 		this.centerZ = centerZ;
 		this.maxSide = maxSide;
@@ -131,6 +130,13 @@ public final class Feasibility {
 	 *                    quick form used to compare candidate centres, where only structures and biomes differ much.
 	 */
 	public static Report analyse(final MinecraftServer server, final int centerX, final int centerZ, final Shared shared, final boolean countBlocks) {
+		return analyse(server, centerX, centerZ, shared, countBlocks, null);
+	}
+
+	/** @param probe where structures and biomes are looked up; null for the running world. A probe for another seed cannot count blocks. */
+	public static Report analyse(
+		final MinecraftServer server, final int centerX, final int centerZ, final Shared shared, final boolean countBlocks, final @Nullable WorldProbe probe
+	) {
 		EywConfig config = EywConfig.get();
 		List<AdvancementHolder> shown = new ArrayList<>();
 		int totalPoints = 0;
@@ -143,7 +149,7 @@ public final class Feasibility {
 		}
 		shown.sort(Comparator.comparing(h -> h.id().toString()));
 		int maxSide = config.sideFor(totalPoints);
-		Feasibility f = new Feasibility(server, centerX, centerZ, maxSide, shared, countBlocks);
+		Feasibility f = new Feasibility(server, centerX, centerZ, maxSide, shared, countBlocks, probe);
 
 		List<Identifier> unchecked = new ArrayList<>();
 		List<Identifier> ids = new ArrayList<>();
@@ -194,7 +200,7 @@ public final class Feasibility {
 
 	/** Entries in requirements.json that name something this game version does not have. Empty when the table is sound. */
 	public static List<String> validate(final MinecraftServer server) {
-		Feasibility f = new Feasibility(server, 0, 0, 1, new Shared(), false);
+		Feasibility f = new Feasibility(server, 0, 0, 1, new Shared(), false, null);
 		for (String path : f.table.keySet()) {
 			AdvancementHolder holder = server.getAdvancements().get(Identifier.withDefaultNamespace(path));
 			if (holder == null) {
@@ -217,9 +223,9 @@ public final class Feasibility {
 					case "side", "advancement_biomes" -> {
 					}
 					case "block" -> this.blocks(parts[1].substring(0, parts[1].lastIndexOf(':')));
-					case "structure" -> this.holders(this.overworld, Registries.STRUCTURE, parts[1]);
-					case "nether_structure" -> this.holders(this.overworld, Registries.STRUCTURE, parts[1]);
-					case "biome", "nether_biome" -> this.holders(this.overworld, Registries.BIOME, parts[1]);
+					case "structure" -> this.holders(Registries.STRUCTURE, parts[1]);
+					case "nether_structure" -> this.holders(Registries.STRUCTURE, parts[1]);
+					case "biome", "nether_biome" -> this.holders(Registries.BIOME, parts[1]);
 					default -> {
 						if (!this.defs.has(option)) {
 							this.problems.add("unknown requirement '" + option + "'");
@@ -269,12 +275,12 @@ public final class Feasibility {
 				int split = parts[1].lastIndexOf(':');
 				yield this.block(parts[1].substring(0, split), Integer.parseInt(parts[1].substring(split + 1)));
 			}
-			case "structure" -> this.structure(this.overworld, this.centerX, this.centerZ, parts[1]);
-			case "nether_structure" -> this.nether == null
+			case "structure" -> this.structure(false, this.centerX, this.centerZ, parts[1]);
+			case "nether_structure" -> !this.probe.hasNether()
 				? Need.NONE
-				: this.structure(this.nether, Math.floorDiv(this.centerX, 8), Math.floorDiv(this.centerZ, 8), parts[1]);
+				: this.structure(true, Math.floorDiv(this.centerX, 8), Math.floorDiv(this.centerZ, 8), parts[1]);
 			case "biome" -> this.biome(false, parts[1]);
-			case "nether_biome" -> this.nether == null ? Need.NONE : this.biome(true, parts[1]);
+			case "nether_biome" -> !this.probe.hasNether() ? Need.NONE : this.biome(true, parts[1]);
 			default -> {
 				if (!this.defs.has(option) || this.resolving.contains(option)) {
 					this.problems.add("unknown or circular requirement '" + option + "'");
@@ -389,19 +395,18 @@ public final class Feasibility {
 
 	// ---- structures ----
 
-	private Need structure(final ServerLevel level, final int cx, final int cz, final String spec) {
-		String what = spec.replace("#minecraft:", "").replace("minecraft:", "").replace('_', ' ') + (level == this.nether ? " (Nether)" : "");
-		HolderSet<Structure> wanted = this.holderSet(level, Registries.STRUCTURE, spec);
+	private Need structure(final boolean inNether, final int cx, final int cz, final String spec) {
+		String what = spec.replace("#minecraft:", "").replace("minecraft:", "").replace('_', ' ') + (inNether ? " (Nether)" : "");
+		HolderSet<Structure> wanted = this.holderSet(Registries.STRUCTURE, spec);
 		if (wanted == null) {
 			return new Need(UNREACHABLE, what + " (not in this game version)");
 		}
 		// The radius is in placement grid cells, which are at least 12 chunks for everything looked up here.
 		int cells = Math.max(2, this.maxSide / 2 / (12 * 16) + 2);
-		Pair<BlockPos, Holder<Structure>> found = level.getChunkSource().getGenerator().findNearestMapStructure(level, wanted, new BlockPos(cx, 64, cz), cells, false);
-		if (found == null) {
+		BlockPos pos = this.probe.nearestStructure(inNether, wanted, cx, cz, cells);
+		if (pos == null) {
 			return new Need(UNREACHABLE, what + " (none in range)");
 		}
-		BlockPos pos = found.getFirst();
 		int dx = pos.getX() - cx;
 		int dz = pos.getZ() - cz;
 		int side = sideFor(dx + Integer.signum(dx) * STRUCTURE_MARGIN, dz + Integer.signum(dz) * STRUCTURE_MARGIN);
@@ -412,9 +417,8 @@ public final class Feasibility {
 	// ---- biomes ----
 
 	private Need biome(final boolean inNether, final String spec) {
-		ServerLevel level = inNether ? this.nether : this.overworld;
 		String what = spec.replace("#minecraft:is_", "").replace("#minecraft:", "").replace("minecraft:", "").replace('_', ' ') + " biome" + (inNether ? " (Nether)" : "");
-		List<Holder<Biome>> wanted = this.holders(level, Registries.BIOME, spec);
+		List<Holder<Biome>> wanted = this.holders(Registries.BIOME, spec);
 		Map<Holder<Biome>, Integer> sides = this.biomeSides.computeIfAbsent(inNether, this::sampleBiomes);
 		int best = UNREACHABLE;
 		for (Holder<Biome> biome : wanted) {
@@ -427,7 +431,7 @@ public final class Feasibility {
 		if (holder == null) {
 			return Need.NONE;
 		}
-		Registry<Biome> registry = this.overworld.registryAccess().lookupOrThrow(Registries.BIOME);
+		Registry<Biome> registry = this.server.registryAccess().lookupOrThrow(Registries.BIOME);
 		TagKey<Biome> netherTag = TagKey.create(Registries.BIOME, Identifier.withDefaultNamespace("is_nether"));
 		Need worst = Need.NONE;
 		for (String criterion : holder.value().criteria().keySet()) {
@@ -437,7 +441,7 @@ public final class Feasibility {
 				continue;
 			}
 			boolean inNether = biome.get().is(netherTag);
-			Need need = inNether && this.nether == null ? Need.NONE : this.any((inNether ? "nether_biome:" : "biome:") + id, null);
+			Need need = inNether && !this.probe.hasNether() ? Need.NONE : this.any((inNether ? "nether_biome:" : "biome:") + id, null);
 			if (need.side() > worst.side()) {
 				worst = need;
 			}
@@ -447,7 +451,6 @@ public final class Feasibility {
 
 	/** The world size at which each biome first appears, from the generator's biome layout. No chunks are generated. */
 	private Map<Holder<Biome>, Integer> sampleBiomes(final boolean inNether) {
-		ServerLevel level = inNether ? this.nether : this.overworld;
 		int cx = inNether ? Math.floorDiv(this.centerX, 8) : this.centerX;
 		int cz = inNether ? Math.floorDiv(this.centerZ, 8) : this.centerZ;
 		int reach = this.maxSide / 2 + BIOME_STEP;
@@ -463,7 +466,7 @@ public final class Feasibility {
 					@SuppressWarnings("unchecked")
 					Holder<Biome>[] sampled = new Holder[heights.length];
 					for (int i = 0; i < heights.length; i++) {
-						sampled[i] = level.getUncachedNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(heights[i]), QuartPos.fromBlock(z));
+						sampled[i] = this.probe.biome(inNether, QuartPos.fromBlock(x), QuartPos.fromBlock(heights[i]), QuartPos.fromBlock(z));
 					}
 					return sampled;
 				});
@@ -483,13 +486,13 @@ public final class Feasibility {
 		return Math.max(dx >= 0 ? 2 * dx + 1 : -2 * dx, dz >= 0 ? 2 * dz + 1 : -2 * dz);
 	}
 
-	private <T> @Nullable HolderSet<T> holderSet(final ServerLevel level, final ResourceKey<Registry<T>> registryKey, final String spec) {
-		List<Holder<T>> holders = this.holders(level, registryKey, spec);
+	private <T> @Nullable HolderSet<T> holderSet(final ResourceKey<Registry<T>> registryKey, final String spec) {
+		List<Holder<T>> holders = this.holders(registryKey, spec);
 		return holders.isEmpty() ? null : HolderSet.direct(holders);
 	}
 
-	private <T> List<Holder<T>> holders(final ServerLevel level, final ResourceKey<Registry<T>> registryKey, final String spec) {
-		Registry<T> registry = level.registryAccess().lookupOrThrow(registryKey);
+	private <T> List<Holder<T>> holders(final ResourceKey<Registry<T>> registryKey, final String spec) {
+		Registry<T> registry = this.server.registryAccess().lookupOrThrow(registryKey);
 		List<Holder<T>> out = new ArrayList<>();
 		if (spec.startsWith("#")) {
 			registry.get(TagKey.create(registryKey, Identifier.parse(spec.substring(1)))).ifPresent(set -> set.forEach(out::add));

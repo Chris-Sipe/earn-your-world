@@ -42,6 +42,17 @@ public final class EywCommand {
 						.then(Commands.literal("detail").executes(c -> feasibility(c.getSource(), true)))
 				)
 				.then(
+					Commands.literal("scout")
+						.requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
+						.then(
+							Commands.argument("seeds", IntegerArgumentType.integer(1))
+								.executes(c -> {
+									SeedScout.run(c.getSource().getServer(), IntegerArgumentType.getInteger(c, "seeds"));
+									return 1;
+								})
+						)
+				)
+				.then(
 					Commands.literal("add")
 						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 						.then(

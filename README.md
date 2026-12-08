@@ -43,6 +43,15 @@ a world. Stand still for a second after joining: the block you are on becomes th
 
 The mod picks a centre the run can be finished from, then a starting column you can actually begin from.
 
+**Leave the seed box empty and every advancement is in reach.** A centre with everything close enough exists on
+roughly one seed in three thousand, so the mod ships a list of seeds where one was found and then checked in a real
+world. A new world made without typing a seed gets one of those, starting at that centre. The one exception on every
+seed is Subspace Bubble (travel 7 km through the Nether): a finished world is not wide enough for it.
+
+If you type a seed, it is used as typed and the mod does the best it can with it, as described next. Some advancements
+will then usually be off the map; the list (key J) and `/eyw feasibility` say which. Set `verifiedSeeds` to `false`
+to get ordinary random seeds back.
+
 First it scores a set of candidate areas with the feasibility check described below and keeps the one with the most
 reachable advancements. A world centred on the world origin is usually too far from every stronghold for the End to
 come into reach, so the candidates sit within a few hundred blocks of the nearest stronghold. Then it checks the real
@@ -126,6 +135,7 @@ Players on a server who do not have the mod get chat messages instead.
 | `showReadout` | `true` | Your game only: the world-size readout in the corner |
 | `revealMillisPerTick` | `8` | Time budget for revealing terrain each tick |
 | `feasibleStart` | `true` | Place the centre where the most advancements are reachable. When false, near the world origin |
+| `verifiedSeeds` | `true` | With the seed box left empty, use a seed from the mod's list of seeds that have every advancement in reach. Typed seeds are never changed |
 | `easyStart` | `true` | Set false for a start where the wood may be deep (see The start) |
 | `easyStartMaxDig` | `5` | With easy start, the most blocks you dig before reaching wood |
 | `startSearchChunks`, `startSearchSeconds` | `625`, `30` | Limits on the search for a starting column |

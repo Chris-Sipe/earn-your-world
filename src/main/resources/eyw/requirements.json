@@ -177,7 +177,7 @@
     "husbandry/remove_wolf_armor": ["wolves", "armadillo", "copper"],
     "husbandry/repair_wolf_armor": ["wolves", "armadillo", "copper"],
     "husbandry/whole_pack": ["biome:minecraft:taiga", "biome:minecraft:snowy_taiga", "biome:minecraft:old_growth_pine_taiga", "biome:minecraft:old_growth_spruce_taiga", "biome:minecraft:grove", "biome:minecraft:sparse_jungle", "biome:minecraft:savanna_plateau", "biome:minecraft:wooded_badlands", "biome:minecraft:forest"],
-    "husbandry/complete_catalogue": ["village", "structure:minecraft:swamp_hut", "fish_water"],
+    "husbandry/complete_catalogue": ["village", "fish_water"],
     "husbandry/balanced_diet": ["end", "village", "ocean", "taiga", "jungle", "bees", "lush_caves"],
     "husbandry/bred_all_animals": ["nether", "sniffer_egg", "armadillo", "lush_caves", "swamp", "goats", "jungle", "taiga", "ocean", "biome:minecraft:mushroom_fields", "biome:#minecraft:is_beach", "structure:minecraft:village_desert"],
     "husbandry/place_dried_ghast_in_water": ["nether", "water", "nether_biome:minecraft:soul_sand_valley|bastion"]

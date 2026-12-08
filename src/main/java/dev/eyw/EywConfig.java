@@ -49,6 +49,11 @@ public final class EywConfig {
 	 * means within a few hundred blocks of a stronghold. When false it is placed near the world origin.
 	 */
 	public boolean feasibleStart = true;
+	/**
+	 * When true, a new world made without typing a seed uses one from the mod's list of seeds that have a centre with
+	 * every advancement in reach. A typed seed is always used as typed. When false, blank means random as in vanilla.
+	 */
+	public boolean verifiedSeeds = true;
 	/** Limits on the search for a starting column with wood. */
 	public int startSearchChunks = 625;
 	public int startSearchSeconds = 30;
