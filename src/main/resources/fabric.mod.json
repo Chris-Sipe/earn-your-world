@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "eyw",
+	"version": "${version}",
+	"name": "Earn Your World",
+	"description": "Start on a single block in the void. Every advancement reveals more of the world.",
+	"authors": ["Chris Sipe"],
+	"license": "MIT",
+	"icon": "assets/eyw/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.eyw.EarnYourWorld"]
+	},
+	"mixins": ["eyw.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

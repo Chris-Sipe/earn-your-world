@@ -1,0 +1,60 @@
+# Earn Your World: working notes
+
+Fabric mod, Minecraft 26.3, Java 25, Mojang names (the game is unobfuscated since 26.1). Mod id `eyw`, package `dev.eyw`.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Build and run server tests | `./gradlew build` |
+| Server tests only (headless, ~20 s) | `./gradlew runGameTest` |
+| Screenshot test (opens a real client window) | `./gradlew runClientGameTest` |
+| Dedicated server with real world generation | `./gradlew runServer` (world in `run/`, port 25599) |
+| Client for manual play | `./gradlew runClient` |
+| Decompile Minecraft for reading | `./gradlew genSources` |
+
+Screenshots from the client test land in `build/run/clientGameTest/screenshots/`. Look at them after any change to carving, revealing or lighting.
+
+`runServer` reads console commands from stdin, so a scripted check looks like:
+
+```
+( sleep 45; echo "eyw probe 24 -40"; echo "eyw add 80"; sleep 20; echo "stop" ) | ./gradlew runServer --console=plain
+```
+
+`/eyw probe <x> <z>` prints the block count, top Y and sky light of a column. Delete `run/world` for a fresh world; keep it to test save and reload.
+
+On Windows the project must sit in a short path. Deep paths break git and Gradle.
+
+## How it works
+
+- `SpawnPicker` replaces vanilla's initial spawn search (mixin on `MinecraftServer.setInitialSpawn`). It picks the centre column
+  from generator height queries, without generating chunks, and creates `EywState`. That method only runs for brand-new worlds,
+  so a world without `EywState` is never touched.
+- `Carver` runs at the head of the chunk LIGHT step (mixin on `ChunkStatusTasks.light`). It copies the chunk's block sections
+  into a `ChunkStash` attachment and clears every column outside the unlocked `Region`. LIGHT is the first point at which no
+  neighbour can still write features into the chunk.
+- `Revealer` runs each level tick. For loaded chunks whose stash is behind the current size, it writes the stashed blocks,
+  block entities and entities back, nearest chunk first, within a time budget. Unloaded chunks catch up when they load.
+- `Progress` receives completed advancements (mixin on `PlayerAdvancements.award`) and converts them to blocks by tier.
+- `Runtime` holds an immutable snapshot of centre and size for generation worker threads. Everything else is server-thread only.
+
+Side length is `startSize + points`. `Region.of` centres odd sizes and extends even sizes one block towards negative X/Z,
+so each size contains the previous one.
+
+## Things that are easy to get wrong
+
+- Carving earlier than LIGHT lets neighbouring chunks' trees and lakes spill into cleared columns.
+- Light-emitting blocks are removed through `ProtoChunk.setBlockState` so the light engine retracts their light. Everything
+  else is cleared directly on the section for speed, followed by a heightmap and sky-light-source rebuild.
+- `ChunkStash` is immutable. Replace the attachment, never mutate it: chunk saving reads it off-thread.
+- The game test server reuses its world folder between runs. `cleanGameTestWorld` deletes it first; keep that dependency.
+- Revealed blocks are placed with `UPDATE_KNOWN_SHAPE | UPDATE_SKIP_ON_PLACE` so water does not flow and sand does not fall
+  the moment terrain appears.
+
+## Not done yet
+
+- A full survival playthrough. Structure-dependent advancements (fortress, stronghold, monument, trial chambers, ancient city)
+  have not been checked in play.
+- Generation speed and memory have not been measured against vanilla.
+- The End is not affected.
+- NeoForge build, Modrinth and CurseForge listings, mod icon.

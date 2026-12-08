@@ -1,0 +1,9 @@
+{
+	"schemaVersion": 1,
+	"id": "eyw-test",
+	"version": "1.0.0",
+	"name": "Earn Your World tests",
+	"environment": "*",
+	"entrypoints": { "fabric-gametest": ["dev.eyw.test.EywGameTest"], "fabric-client-gametest": ["dev.eyw.test.EywClientTest"] },
+	"depends": { "eyw": "*" }
+}

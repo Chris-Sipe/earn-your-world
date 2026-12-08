@@ -1,0 +1,241 @@
+package dev.eyw;
+
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.NaturalSpawner;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.storage.TagValueInput;
+
+/** Puts stashed terrain back into loaded chunks as the unlocked area grows. Server thread only. */
+public final class Revealer {
+	// Tell clients, but do not run neighbour updates or placement logic: revealed terrain should sit exactly as generated.
+	private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
+
+	private static final class LevelQueue {
+		final LongOpenHashSet loaded = new LongOpenHashSet();
+		final LongArrayList work = new LongArrayList();
+		int workIndex;
+		boolean dirty;
+	}
+
+	private static final Map<ResourceKey<Level>, LevelQueue> QUEUES = new HashMap<>();
+
+	public static void clear() {
+		QUEUES.clear();
+	}
+
+	public static void markAllDirty() {
+		QUEUES.values().forEach(q -> q.dirty = true);
+	}
+
+	public static void onChunkLoad(final ServerLevel level, final LevelChunk chunk) {
+		if (chunk.hasAttached(ChunkStash.TYPE)) {
+			LevelQueue queue = QUEUES.computeIfAbsent(level.dimension(), k -> new LevelQueue());
+			queue.loaded.add(chunk.getPos().pack());
+			queue.dirty = true;
+		}
+	}
+
+	public static void onChunkUnload(final ServerLevel level, final LevelChunk chunk) {
+		LevelQueue queue = QUEUES.get(level.dimension());
+		if (queue != null) {
+			queue.loaded.remove(chunk.getPos().pack());
+		}
+	}
+
+	public static void tick(final ServerLevel level) {
+		LevelQueue queue = QUEUES.get(level.dimension());
+		Runtime.Snapshot snapshot = Runtime.snapshot();
+		if (queue == null || snapshot == null) {
+			return;
+		}
+		Region region = Runtime.regionFor(level.dimension(), snapshot);
+		if (region == null) {
+			return;
+		}
+
+		if (queue.dirty) {
+			queue.dirty = false;
+			rebuildWork(level, queue, snapshot, region);
+		}
+
+		long deadline = System.nanoTime() + EywConfig.get().revealMillisPerTick * 1_000_000L;
+		while (queue.workIndex < queue.work.size()) {
+			long packed = queue.work.getLong(queue.workIndex++);
+			LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(packed), ChunkPos.getZ(packed));
+			if (chunk != null) {
+				reveal(level, chunk, snapshot, region);
+			}
+			if (System.nanoTime() >= deadline) {
+				break;
+			}
+		}
+	}
+
+	/** Reveals everything pending in loaded chunks of this level immediately, ignoring the per-tick budget. */
+	public static void flush(final ServerLevel level) {
+		LevelQueue queue = QUEUES.get(level.dimension());
+		Runtime.Snapshot snapshot = Runtime.snapshot();
+		if (queue == null || snapshot == null) {
+			return;
+		}
+		Region region = Runtime.regionFor(level.dimension(), snapshot);
+		if (region == null) {
+			return;
+		}
+		for (long packed : queue.loaded.toLongArray()) {
+			LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(packed), ChunkPos.getZ(packed));
+			if (chunk != null) {
+				reveal(level, chunk, snapshot, region);
+			}
+		}
+	}
+
+	/** Brings one loaded chunk up to date immediately. */
+	public static void sync(final ServerLevel level, final LevelChunk chunk) {
+		Runtime.Snapshot snapshot = Runtime.snapshot();
+		Region region = snapshot == null ? null : Runtime.regionFor(level.dimension(), snapshot);
+		if (region != null) {
+			reveal(level, chunk, snapshot, region);
+		}
+	}
+
+	private static void rebuildWork(final ServerLevel level, final LevelQueue queue, final Runtime.Snapshot snapshot, final Region region) {
+		queue.work.clear();
+		queue.workIndex = 0;
+		for (long packed : queue.loaded) {
+			ChunkPos pos = ChunkPos.unpack(packed);
+			if (region.intersectsChunk(pos)) {
+				queue.work.add(packed);
+			}
+		}
+		// Nearest chunks first, so terrain grows outward from the centre.
+		int centerChunkX = SectionPos.blockToSectionCoord((region.minX() + region.maxX()) / 2);
+		int centerChunkZ = SectionPos.blockToSectionCoord((region.minZ() + region.maxZ()) / 2);
+		queue.work.sort((a, b) -> Long.compare(distanceSq(a, centerChunkX, centerChunkZ), distanceSq(b, centerChunkX, centerChunkZ)));
+	}
+
+	private static long distanceSq(final long packed, final int cx, final int cz) {
+		long dx = ChunkPos.getX(packed) - cx;
+		long dz = ChunkPos.getZ(packed) - cz;
+		return dx * dx + dz * dz;
+	}
+
+	private static void reveal(final ServerLevel level, final LevelChunk chunk, final Runtime.Snapshot snapshot, final Region region) {
+		ChunkStash stash = chunk.getAttached(ChunkStash.TYPE);
+		if (stash == null) {
+			return;
+		}
+		ChunkPos chunkPos = chunk.getPos();
+		Region previous = Runtime.regionFor(level.dimension(), snapshot, stash.syncedSide());
+		if (stash.syncedSide() >= snapshot.side() || previous == null || !region.intersectsChunk(chunkPos)) {
+			return;
+		}
+
+		int baseX = chunkPos.getMinBlockX();
+		int baseZ = chunkPos.getMinBlockZ();
+		boolean[] opening = new boolean[256];
+		boolean any = false;
+		for (int z = 0; z < 16; z++) {
+			for (int x = 0; x < 16; x++) {
+				boolean open = region.contains(baseX + x, baseZ + z) && !previous.contains(baseX + x, baseZ + z);
+				opening[z << 4 | x] = open;
+				any |= open;
+			}
+		}
+
+		if (any) {
+			BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+			for (ChunkStash.Section section : stash.sections()) {
+				int baseY = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(section.index()));
+				for (int y = 0; y < 16; y++) {
+					for (int z = 0; z < 16; z++) {
+						for (int x = 0; x < 16; x++) {
+							if (!opening[z << 4 | x]) {
+								continue;
+							}
+							BlockState state = section.states().get(x, y, z);
+							if (state.isAir()) {
+								continue;
+							}
+							pos.set(baseX + x, baseY + y, baseZ + z);
+							// Never overwrite something a player built out into the void.
+							if (level.getBlockState(pos).isAir()) {
+								level.setBlock(pos, state, PLACE_FLAGS);
+							}
+						}
+					}
+				}
+			}
+		}
+
+		List<CompoundTag> keptBlockEntities = new ArrayList<>();
+		for (CompoundTag tag : stash.blockEntities()) {
+			BlockPos bePos = new BlockPos(tag.getIntOr("x", 0), tag.getIntOr("y", 0), tag.getIntOr("z", 0));
+			if (!region.contains(bePos.getX(), bePos.getZ())) {
+				keptBlockEntities.add(tag);
+				continue;
+			}
+			BlockState state = level.getBlockState(bePos);
+			if (state.hasBlockEntity()) {
+				BlockEntity blockEntity = BlockEntity.loadStatic(bePos, state, tag, level.registryAccess());
+				if (blockEntity != null) {
+					chunk.setBlockEntity(blockEntity);
+				}
+			}
+		}
+
+		List<CompoundTag> keptEntities = new ArrayList<>();
+		List<CompoundTag> releasedEntities = new ArrayList<>();
+		for (CompoundTag tag : stash.entities()) {
+			ListTag entityPos = tag.getListOrEmpty("Pos");
+			boolean inside = region.contains(Mth.floor(entityPos.getDoubleOr(0, 0.0)), Mth.floor(entityPos.getDoubleOr(2, 0.0)));
+			(inside ? releasedEntities : keptEntities).add(tag);
+		}
+		if (!releasedEntities.isEmpty()) {
+			try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(chunk.problemPath(), EarnYourWorld.LOGGER)) {
+				level.addWorldGenChunkEntities(
+					EntityType.loadEntitiesRecursive(TagValueInput.create(reporter, level.registryAccess(), releasedEntities), level, EntitySpawnReason.LOAD)
+				);
+			}
+		}
+
+		if (region.containsChunk(chunkPos)) {
+			chunk.removeAttached(ChunkStash.TYPE);
+			LevelQueue queue = QUEUES.get(level.dimension());
+			if (queue != null) {
+				queue.loaded.remove(chunkPos.pack());
+			}
+			if (stash.spawnPending()) {
+				NaturalSpawner.spawnMobsForChunkGeneration(level, chunkPos.getWorldPosition().atY(level.getMaxY()), chunkPos, level.getRandom());
+			}
+		} else {
+			chunk.setAttached(
+				ChunkStash.TYPE,
+				new ChunkStash(snapshot.side(), stash.spawnPending(), stash.sections(), List.copyOf(keptBlockEntities), List.copyOf(keptEntities))
+			);
+		}
+	}
+
+	private Revealer() {
+	}
+}
