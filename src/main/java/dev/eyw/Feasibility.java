@@ -83,7 +83,17 @@ public final class Feasibility {
 		}
 	}
 
+	/**
+	 * Biome samples shared between analyses of nearby centres, keyed by dimension and grid position.
+	 * Comparing candidate centres would otherwise sample the same ground once per candidate.
+	 */
+	public static final class Shared {
+		private final Map<Boolean, Map<Long, Holder<Biome>[]>> biomes = new HashMap<>();
+	}
+
 	private final MinecraftServer server;
+	private final Shared shared;
+	private final boolean countBlocks;
 	private final ServerLevel overworld;
 	private final @Nullable ServerLevel nether;
 	private final int centerX;
@@ -98,8 +108,10 @@ public final class Feasibility {
 	private @Nullable Map<Block, int[]> blockHistograms;
 	private int blockScanSide;
 
-	private Feasibility(final MinecraftServer server, final int centerX, final int centerZ, final int maxSide) {
+	private Feasibility(final MinecraftServer server, final int centerX, final int centerZ, final int maxSide, final Shared shared, final boolean countBlocks) {
 		this.server = server;
+		this.shared = shared;
+		this.countBlocks = countBlocks;
 		this.overworld = server.overworld();
 		this.nether = EywConfig.get().affectNether ? server.getLevel(Level.NETHER) : null;
 		this.centerX = centerX;
@@ -111,6 +123,14 @@ public final class Feasibility {
 	}
 
 	public static Report analyse(final MinecraftServer server, final int centerX, final int centerZ) {
+		return analyse(server, centerX, centerZ, new Shared(), true);
+	}
+
+	/**
+	 * @param countBlocks when false, ores and fluids are taken as present and no chunks are generated. That is the
+	 *                    quick form used to compare candidate centres, where only structures and biomes differ much.
+	 */
+	public static Report analyse(final MinecraftServer server, final int centerX, final int centerZ, final Shared shared, final boolean countBlocks) {
 		EywConfig config = EywConfig.get();
 		List<AdvancementHolder> shown = new ArrayList<>();
 		int totalPoints = 0;
@@ -123,7 +143,7 @@ public final class Feasibility {
 		}
 		shown.sort(Comparator.comparing(h -> h.id().toString()));
 		int maxSide = config.sideFor(totalPoints);
-		Feasibility f = new Feasibility(server, centerX, centerZ, maxSide);
+		Feasibility f = new Feasibility(server, centerX, centerZ, maxSide, shared, countBlocks);
 
 		List<Identifier> unchecked = new ArrayList<>();
 		List<Identifier> ids = new ArrayList<>();
@@ -174,7 +194,7 @@ public final class Feasibility {
 
 	/** Entries in requirements.json that name something this game version does not have. Empty when the table is sound. */
 	public static List<String> validate(final MinecraftServer server) {
-		Feasibility f = new Feasibility(server, 0, 0, 1);
+		Feasibility f = new Feasibility(server, 0, 0, 1, new Shared(), false);
 		for (String path : f.table.keySet()) {
 			AdvancementHolder holder = server.getAdvancements().get(Identifier.withDefaultNamespace(path));
 			if (holder == null) {
@@ -277,6 +297,9 @@ public final class Feasibility {
 	// ---- blocks ----
 
 	private Need block(final String spec, final int count) {
+		if (!this.countBlocks) {
+			return Need.NONE;
+		}
 		if (this.blockHistograms == null) {
 			this.scanBlocks();
 		}
@@ -428,12 +451,24 @@ public final class Feasibility {
 		int cx = inNether ? Math.floorDiv(this.centerX, 8) : this.centerX;
 		int cz = inNether ? Math.floorDiv(this.centerZ, 8) : this.centerZ;
 		int reach = this.maxSide / 2 + BIOME_STEP;
+		int[] heights = inNether ? NETHER_BIOME_HEIGHTS : OVERWORLD_BIOME_HEIGHTS;
+		Map<Long, Holder<Biome>[]> cache = this.shared.biomes.computeIfAbsent(inNether, k -> new HashMap<>());
 		Map<Holder<Biome>, Integer> sides = new HashMap<>();
-		for (int dz = -reach; dz <= reach; dz += BIOME_STEP) {
-			for (int dx = -reach; dx <= reach; dx += BIOME_STEP) {
-				int side = Math.max(1, sideFor(dx, dz));
-				for (int y : inNether ? NETHER_BIOME_HEIGHTS : OVERWORLD_BIOME_HEIGHTS) {
-					Holder<Biome> biome = level.getUncachedNoiseBiome(QuartPos.fromBlock(cx + dx), QuartPos.fromBlock(y), QuartPos.fromBlock(cz + dz));
+		// Sample points sit on a fixed world grid, not one relative to the centre, so nearby centres reuse them.
+		for (int gz = Math.floorDiv(cz - reach, BIOME_STEP); gz <= Math.floorDiv(cz + reach, BIOME_STEP); gz++) {
+			for (int gx = Math.floorDiv(cx - reach, BIOME_STEP); gx <= Math.floorDiv(cx + reach, BIOME_STEP); gx++) {
+				int x = gx * BIOME_STEP;
+				int z = gz * BIOME_STEP;
+				Holder<Biome>[] column = cache.computeIfAbsent(((long)gx << 32) | (gz & 0xFFFFFFFFL), k -> {
+					@SuppressWarnings("unchecked")
+					Holder<Biome>[] sampled = new Holder[heights.length];
+					for (int i = 0; i < heights.length; i++) {
+						sampled[i] = level.getUncachedNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(heights[i]), QuartPos.fromBlock(z));
+					}
+					return sampled;
+				});
+				int side = Math.max(1, sideFor(x - cx, z - cz));
+				for (Holder<Biome> biome : column) {
 					sides.merge(biome, side, Math::min);
 				}
 			}

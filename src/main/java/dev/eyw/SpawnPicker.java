@@ -1,6 +1,16 @@
 package dev.eyw;
 
+import com.mojang.datafixers.util.Pair;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -33,17 +43,43 @@ public final class SpawnPicker {
 	private static final int WOOD_FOR_PICKAXE = 9;
 	private static final int FALLBACK_RADIUS = 160;
 	private static final int FALLBACK_STEP = 4;
+	/** How far from the nearest stronghold candidate centres are placed, in blocks. */
+	private static final int[] ANCHOR_DISTANCES = {250, 600};
 
 	/** A playable starting column. {@code dig} is how many solid blocks lie above the first wood. */
 	public record Start(int x, int y, int z, int dig) {
 	}
 
-	public static void setUpNewWorld(final ServerLevel level, final ServerLevelData levelData) {
+	/** Set when a new world is being created and still needs its centre. See {@link #finishNewWorld}. */
+	private static boolean pending;
+
+	/**
+	 * Called where vanilla would search for the first spawn. Only the overworld exists at that moment, and judging a
+	 * centre needs the Nether too, so this leaves a placeholder and the real choice is made once every level is created.
+	 */
+	public static void beginNewWorld(final ServerLevel level, final ServerLevelData levelData) {
+		ChunkPos origin = level.getChunkSource().getGenerator().getOrigin(level.getChunkSource().randomState());
+		levelData.setSpawn(LevelData.RespawnData.of(level.dimension(), origin.getMiddleBlockPosition(64), 0.0F, 0.0F));
+		pending = true;
+	}
+
+	/** Called after all levels are created. Does nothing unless {@link #beginNewWorld} ran for this server start. */
+	public static void finishNewWorld(final MinecraftServer server) {
+		if (pending) {
+			pending = false;
+			setUpNewWorld(server.overworld(), server.getWorldData().overworldData());
+		}
+	}
+
+	private static void setUpNewWorld(final ServerLevel level, final ServerLevelData levelData) {
 		ServerChunkCache chunkSource = level.getChunkSource();
 		ChunkGenerator generator = chunkSource.getGenerator();
 		RandomState randomState = chunkSource.randomState();
-		ChunkPos origin = generator.getOrigin(randomState);
 		EywConfig config = EywConfig.get();
+		ChunkPos origin = generator.getOrigin(randomState);
+		if (config.feasibleStart) {
+			origin = pickAnchor(level, origin);
+		}
 		boolean easy = config.easyStart && level.getGameRules().get(EywRules.EASY_START);
 
 		long started = System.nanoTime();
@@ -62,7 +98,7 @@ public final class SpawnPicker {
 			x = fallback.getX();
 			y = fallback.getY();
 			z = fallback.getZ();
-			EarnYourWorld.LOGGER.warn("No starting column with wood found near the origin ({} ms). Starting at x={}, z={}; this world may need /eyw add to get going", millis, x, z);
+			EarnYourWorld.LOGGER.warn("No starting column with wood found in the search area ({} ms). Starting at x={}, z={}; this world may need /eyw add to get going", millis, x, z);
 		}
 
 		levelData.setSpawn(LevelData.RespawnData.of(level.dimension(), new BlockPos(x, y, z), 0.0F, 0.0F));
@@ -72,6 +108,61 @@ public final class SpawnPicker {
 		EywState state = level.getDataStorage().computeIfAbsent(EywState.TYPE);
 		state.activate(x, z);
 		Runtime.publish(state);
+
+		if (config.feasibleStart) {
+			Feasibility.Report report = Feasibility.analyse(level.getServer(), x, z);
+			Feasibility.Entry end = report.entry("story/enter_the_end");
+			EarnYourWorld.LOGGER.info(
+				"From this centre {} of {} advancements are reachable; the End {}",
+				report.reachableCount(), report.entries().size(),
+				end != null && end.reachable() ? "opens once the world is " + end.need().side() + " wide" : "is out of reach"
+			);
+		}
+	}
+
+	/**
+	 * Chooses the area to start in. A centre near the world origin is usually too far from every stronghold for the End
+	 * to come into reach, so candidates are placed around the nearest stronghold and each is scored with the quick
+	 * feasibility pass. The origin stays in the running and wins ties.
+	 */
+	private static ChunkPos pickAnchor(final ServerLevel level, final ChunkPos origin) {
+		long started = System.nanoTime();
+		MinecraftServer server = level.getServer();
+		BlockPos originPos = origin.getMiddleBlockPosition(64);
+		Registry<Structure> structures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+		Holder<Structure> stronghold = structures.get(BuiltinStructures.STRONGHOLD).orElse(null);
+		Pair<BlockPos, Holder<Structure>> nearest = stronghold == null
+			? null
+			: level.getChunkSource().getGenerator().findNearestMapStructure(level, HolderSet.direct(stronghold), originPos, 100, false);
+		if (nearest == null) {
+			return origin;
+		}
+
+		List<BlockPos> candidates = new ArrayList<>();
+		candidates.add(originPos);
+		BlockPos hold = nearest.getFirst();
+		for (int distance : ANCHOR_DISTANCES) {
+			for (int step = 0; step < 8; step++) {
+				double angle = Math.PI / 4 * step;
+				candidates.add(new BlockPos(hold.getX() + (int)Math.round(Math.cos(angle) * distance), 64, hold.getZ() + (int)Math.round(Math.sin(angle) * distance)));
+			}
+		}
+
+		Feasibility.Shared shared = new Feasibility.Shared();
+		BlockPos best = originPos;
+		long bestScore = -1;
+		for (BlockPos candidate : candidates) {
+			Feasibility.Report report = Feasibility.analyse(server, candidate.getX(), candidate.getZ(), shared, false);
+			if (report.reachableCount() > bestScore) {
+				bestScore = report.reachableCount();
+				best = candidate;
+			}
+		}
+		EarnYourWorld.LOGGER.info(
+			"Scored {} candidate centres in {} ms; best is near x={}, z={} with {} advancements reachable (stronghold at x={}, z={})",
+			candidates.size(), (System.nanoTime() - started) / 1_000_000L, best.getX(), best.getZ(), bestScore, hold.getX(), hold.getZ()
+		);
+		return ChunkPos.containing(best);
 	}
 
 	/** Searches chunks in growing rings around the origin for the nearest playable column. */

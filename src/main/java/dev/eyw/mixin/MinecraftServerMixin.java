@@ -24,8 +24,14 @@ public class MinecraftServerMixin {
 		final CallbackInfo ci
 	) {
 		if (!isDebug && EywConfig.get().enabled) {
-			SpawnPicker.setUpNewWorld(level, levelData);
+			SpawnPicker.beginNewWorld(level, levelData);
 			ci.cancel();
 		}
+	}
+
+	// Every level exists by now, and no chunk has been generated yet.
+	@Inject(method = "createLevels", at = @At("RETURN"))
+	private void eyw$chooseCentre(final CallbackInfo ci) {
+		SpawnPicker.finishNewWorld((MinecraftServer)(Object)this);
 	}
 }

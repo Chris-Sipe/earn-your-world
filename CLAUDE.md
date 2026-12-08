@@ -30,8 +30,10 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
 
 ## How it works
 
-- `SpawnPicker` replaces vanilla's initial spawn search (mixin on `MinecraftServer.setInitialSpawn`). It generates chunks near
-  the origin to FEATURES status (trees and structures placed, not yet carved), picks the nearest column with enough reachable
+- `SpawnPicker` replaces vanilla's initial spawn search. The `setInitialSpawn` mixin only leaves a placeholder; the choice is
+  made at the end of `MinecraftServer.createLevels`, because scoring a centre needs the Nether level, which does not exist
+  earlier. It scores 17 candidate areas (the origin plus two rings around the nearest stronghold) with the quick form of
+  `Feasibility`, then generates chunks in the best one to FEATURES status (trees and structures placed, not yet carved), picks the nearest column with enough reachable
   wood for a table and a pickaxe, and creates `EywState`. The `eyw:easy_start` game rule limits how deep the wood may be. That method only runs for brand-new worlds,
   so a world without `EywState` is never touched.
 - `Carver` runs at the head of the chunk LIGHT step (mixin on `ChunkStatusTasks.light`). It copies the chunk's block sections
@@ -61,8 +63,8 @@ so each size contains the previous one.
 
 ## Not done yet
 
-- The spawn picker does not use `Feasibility` yet, so a world can start where the run stalls before the Nether fortress
-  or the stronghold comes into reach.
+- Candidate centres are scored without counting blocks, so the quick score can be higher than the full report for the final
+  centre (121 against 110 on seed -777).
 - The requirements table is a first pass written from knowledge of the game, not from play. `husbandry/uh_oh` and
   `adventure/spear_many_mobs` are not in it.
 - With easy start off the search still takes the nearest column with wood, which is usually a tree as well.

@@ -36,6 +36,11 @@ public final class EywConfig {
 	public boolean easyStart = true;
 	/** With easy start on, the most solid blocks a player has to dig before reaching wood. */
 	public int easyStartMaxDig = 5;
+	/**
+	 * When true the centre is placed where the feasibility check finds the most advancements reachable, which usually
+	 * means within a few hundred blocks of a stronghold. When false it is placed near the world origin.
+	 */
+	public boolean feasibleStart = true;
 	/** Limits on the search for a starting column with wood. */
 	public int startSearchChunks = 625;
 	public int startSearchSeconds = 30;

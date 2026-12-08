@@ -35,6 +35,7 @@ there to see, mine under, or bridge to.
 - Works in the Overworld and the Nether. The End is unchanged.
 - Progress is shared. On a server, everyone works on the same world and each advancement counts once.
 - You can always get started: the mod picks a starting column with wood in it, by default a tree.
+- You can finish: the mod checks where the stronghold, Nether fortress and villages are and starts you where they come into reach.
 - Only new worlds are affected. Your existing worlds load normally.
 - Server-side. On a multiplayer server only the server needs the mod; players join with a normal client.
 - There is no wall at the edge. Sneak.

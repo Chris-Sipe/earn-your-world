@@ -41,8 +41,15 @@ a world. Stand still for a second after joining: the block you are on becomes th
 
 ## The start
 
-The mod picks a starting column you can actually begin from. It checks the real blocks near the world origin for a column
-with enough wood for a crafting table and a wooden pickaxe.
+The mod picks a centre the run can be finished from, then a starting column you can actually begin from.
+
+First it scores a set of candidate areas with the feasibility check described below and keeps the one with the most
+reachable advancements. A world centred on the world origin is usually too far from every stronghold for the End to
+come into reach, so the candidates sit within a few hundred blocks of the nearest stronghold. Then it checks the real
+blocks there for a column with enough wood for a crafting table and a wooden pickaxe. Expect world creation to take
+five to ten seconds longer than usual.
+
+Your world will not be centred on x=0, z=0. `/eyw status` shows where the centre is.
 
 - **Easy start on** (the default): wood is within 5 blocks of where you stand. In practice you spawn on top of a tree.
 - **Easy start off**: wood is guaranteed somewhere in the column, at any depth.
@@ -97,6 +104,7 @@ The rules live in `eyw/requirements.json` inside the jar. Mob drops, trades, luc
 | `affectNether` | `true` | When false, the Nether generates normally |
 | `announce` | `true` | Chat message on each expansion |
 | `revealMillisPerTick` | `8` | Time budget for revealing terrain each tick |
+| `feasibleStart` | `true` | Place the centre where the most advancements are reachable. When false, near the world origin |
 | `easyStart` | `true` | Set false for a start where the wood may be deep (see The start) |
 | `easyStartMaxDig` | `5` | With easy start, the most blocks you dig before reaching wood |
 | `startSearchChunks`, `startSearchSeconds` | `625`, `30` | Limits on the search for a starting column |
