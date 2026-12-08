@@ -5,6 +5,7 @@
 	"mixins": [
 		"ChunkStatusTasksMixin",
 		"MinecraftServerMixin",
+		"NaturalSpawnerMixin",
 		"PlayerAdvancementsMixin",
 		"WorldOptionsMixin"
 	],
