@@ -9,7 +9,7 @@
 
 A one block world border, and 126 advancements to push it back.
 
-| Advancement | Border grows by |
+| Advancement | Border moves out by |
 |---|---|
 | Normal | 1 block |
 | Goal | 10 blocks |

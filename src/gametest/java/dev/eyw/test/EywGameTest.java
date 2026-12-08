@@ -52,22 +52,22 @@ public class EywGameTest {
 			helper.assertTrue(level.getChunkAt(new BlockPos(x + 70, 0, z + 70)).hasAttached(ChunkStash.TYPE), name + ": a far chunk should keep its terrain stashed");
 		}
 
-		// Side 22: an even size, so the square reaches one block further towards negative X/Z.
-		Progress.setPoints(server, state, 21);
+		// 10 blocks earned: every edge is 10 out from the centre, side 21.
+		Progress.setPoints(server, state, 10);
 		Revealer.flush(overworld);
 		Revealer.flush(nether);
 		for (ServerLevel level : new ServerLevel[] {overworld, nether}) {
 			int x = level == overworld ? cx : ncx;
 			int z = level == overworld ? cz : ncz;
 			String name = level.dimension().identifier().toString();
-			helper.assertTrue(solidBlocks(level, x + 10, z + 10) > 0, name + ": +10 should be revealed at side 22");
-			helper.assertTrue(solidBlocks(level, x - 11, z - 11) > 0, name + ": -11 should be revealed at side 22");
-			helper.assertTrue(solidBlocks(level, x + 11, z) == 0, name + ": +11 should still be void at side 22");
-			helper.assertTrue(solidBlocks(level, x, z - 12) == 0, name + ": -12 should still be void at side 22");
+			helper.assertTrue(solidBlocks(level, x + 10, z + 10) > 0, name + ": +10 should be revealed at side 21");
+			helper.assertTrue(solidBlocks(level, x - 10, z - 10) > 0, name + ": -10 should be revealed at side 21");
+			helper.assertTrue(solidBlocks(level, x + 11, z) == 0, name + ": +11 should still be void at side 21");
+			helper.assertTrue(solidBlocks(level, x, z - 11) == 0, name + ": -11 should still be void at side 21");
 		}
 
 		// A chunk that is entirely inside the square gives up its stash.
-		Progress.setPoints(server, state, 200);
+		Progress.setPoints(server, state, 100);
 		Revealer.flush(overworld);
 		LevelChunk centre = overworld.getChunkAt(new BlockPos(cx, 0, cz));
 		helper.assertTrue(!centre.hasAttached(ChunkStash.TYPE), "a fully revealed chunk should drop its stash");

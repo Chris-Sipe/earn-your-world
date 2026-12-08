@@ -20,8 +20,11 @@ public final class EywConfig {
 	public int goalBlocks = 10;
 	public int challengeBlocks = 50;
 	public int hiddenBlocks = 100;
-	/** When true each block is added to every side (side grows by 2); otherwise the side grows by 1 per block. */
-	public boolean growEachSide = false;
+	/**
+	 * When true each block earned pushes every edge out by one, so the side is {@code startSize + 2 * blocks} and the
+	 * centre stays in the middle. When false the side grows by one per block.
+	 */
+	public boolean growEachSide = true;
 	public boolean affectNether = true;
 	public boolean announce = true;
 	/** Upper bound on time spent revealing terrain per level per tick. */

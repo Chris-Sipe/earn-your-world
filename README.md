@@ -10,7 +10,8 @@ Every advancement you complete reveals more of the real world around it.
 | Challenge | 50 |
 | Hidden | 100 |
 
-The world is a square. Each block earned makes the square one block wider.
+The world is a square. Each block earned pushes every edge out by one block, so after 10 blocks the world reaches
+10 blocks from the centre in every direction (21 wide).
 The terrain that appears is the terrain your seed would have generated anyway: same biomes, caves, ores and structures.
 
 ![The world growing from one column to a 151 block square](docs/growth.gif)
@@ -66,9 +67,9 @@ contains what the advancement needs: ores, lava and water are counted from the r
 and structures and biomes are located through the world generator. It then plays the run forward, earning whatever
 the current size allows and growing by what that awards, and reports where it gets stuck.
 
-With the default values, earning all 126 advancements makes the world 2,186 blocks wide, so anything more than about
-1,090 blocks from the centre can never appear. Strongholds generate at least 1,280 blocks from the world origin,
-which means a world centred near the origin cannot reach the End unless you raise the blocks per advancement.
+With the default values, earning all 126 advancements is worth 2,185 blocks, so nothing more than 2,185 blocks from
+the centre can ever appear. The run usually stalls well before that: a fortress, village or stronghold that is further
+out than the advancements before it can pay for stops everything behind it.
 
 The rules live in `eyw/requirements.json` inside the jar. Mob drops, trades, luck and skill are not modelled.
 
@@ -92,7 +93,7 @@ The rules live in `eyw/requirements.json` inside the jar. Mob drops, trades, luc
 | `enabled` | `true` | When false, new worlds are normal worlds |
 | `startSize` | `1` | Side of the starting square |
 | `taskBlocks`, `goalBlocks`, `challengeBlocks`, `hiddenBlocks` | `1`, `10`, `50`, `100` | Blocks per advancement tier |
-| `growEachSide` | `false` | When true, each block is added on every side (the square grows by 2) |
+| `growEachSide` | `true` | Each block pushes every edge out by one. When false, the square only gets one block wider per block |
 | `affectNether` | `true` | When false, the Nether generates normally |
 | `announce` | `true` | Chat message on each expansion |
 | `revealMillisPerTick` | `8` | Time budget for revealing terrain each tick |

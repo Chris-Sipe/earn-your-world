@@ -17,7 +17,7 @@ You spawn on top of one tree. Below it is a single column of the world, all the 
 
 Every advancement you complete brings back more of the world.
 
-| Advancement | World grows by |
+| Advancement | Every edge moves out by |
 |---|---|
 | Normal | 1 block |
 | Goal | 10 blocks |

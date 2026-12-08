@@ -51,11 +51,11 @@ public class EywClientTest implements FabricClientGameTest {
 			view(context, world, x + 14, y + 6, z + 14, x, y - 10, z);
 			shot(context, "02-single-column");
 
-			server.runCommand("eyw add 30");
+			server.runCommand("eyw add 15");
 			view(context, world, x + 40, y + 30, z + 40, x, y - 5, z);
 			shot(context, "03-side-31");
 
-			server.runCommand("eyw add 120");
+			server.runCommand("eyw add 60");
 			// Stay within the default render distance of the centre.
 			view(context, world, x + 30, y + 60, z + 30, x - 20, y - 20, z - 20);
 			shot(context, "04-side-151");

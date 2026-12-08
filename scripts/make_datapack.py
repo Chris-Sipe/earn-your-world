@@ -103,7 +103,9 @@ def main():
         for adv, tier in advs) + "\n")
 
     (fn / "grow.mcfunction").write_text("\n".join([
+        "# Each block earned pushes every edge out by one.",
         "scoreboard players operation #side eyw = #points eyw",
+        "scoreboard players operation #side eyw *= #two eyw",
         "scoreboard players operation #side eyw += #start eyw",
         "scoreboard players operation #odd eyw = #side eyw",
         "scoreboard players operation #odd eyw %= #two eyw",

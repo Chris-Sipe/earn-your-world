@@ -1,4 +1,6 @@
+# Each block earned pushes every edge out by one.
 scoreboard players operation #side eyw = #points eyw
+scoreboard players operation #side eyw *= #two eyw
 scoreboard players operation #side eyw += #start eyw
 scoreboard players operation #odd eyw = #side eyw
 scoreboard players operation #odd eyw %= #two eyw

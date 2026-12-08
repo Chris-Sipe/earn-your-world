@@ -99,7 +99,7 @@ public final class SpawnPicker {
 	}
 
 	/**
-	 * Finds a column in the chunk whose own blocks give a crafting table and whose 2x2 square (the size after the first
+	 * Finds a column in the chunk whose own blocks give a crafting table and whose 3x3 square (the size after the first
 	 * advancement) gives a pickaxe. Prefers the column needing the least digging.
 	 */
 	static @Nullable Start scanChunk(final ServerLevel level, final ChunkAccess chunk, final int maxDig) {
@@ -113,14 +113,17 @@ public final class SpawnPicker {
 		}
 
 		Start best = null;
-		// Local 0 is skipped so the 2x2 square, which extends towards negative X/Z, stays inside this chunk.
-		for (int lz = 1; lz < 16; lz++) {
-			for (int lx = 1; lx < 16; lx++) {
+		// The chunk's outer ring is skipped so the 3x3 square stays inside this chunk.
+		for (int lz = 1; lz < 15; lz++) {
+			for (int lx = 1; lx < 15; lx++) {
 				int i = lz * 16 + lx;
 				if (wood[i] < WOOD_FOR_TABLE || dig[i] > maxDig) {
 					continue;
 				}
-				int square = wood[i] + wood[i - 1] + wood[i - 16] + wood[i - 17];
+				int square = 0;
+				for (int oz = -16; oz <= 16; oz += 16) {
+					square += wood[i + oz - 1] + wood[i + oz] + wood[i + oz + 1];
+				}
 				if (square >= WOOD_FOR_PICKAXE && (best == null || dig[i] < best.dig())) {
 					best = new Start(chunk.getPos().getMinBlockX() + lx, top[i] + 1, chunk.getPos().getMinBlockZ() + lz, dig[i]);
 				}

@@ -46,7 +46,7 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
   names an advancement, block, structure or biome the game does not have, so run it after a game update.
 - `Runtime` holds an immutable snapshot of centre and size for generation worker threads. Everything else is server-thread only.
 
-Side length is `startSize + points`. `Region.of` centres odd sizes and extends even sizes one block towards negative X/Z,
+Side length is `startSize + 2 * points` (`growEachSide`, the default), or `startSize + points` with it off. `Region.of` centres odd sizes and extends even sizes one block towards negative X/Z,
 so each size contains the previous one.
 
 ## Things that are easy to get wrong
@@ -61,8 +61,8 @@ so each size contains the previous one.
 
 ## Not done yet
 
-- The spawn picker does not use `Feasibility` yet. A centre near the origin can never reach a stronghold with the default
-  tier values (strongholds start 1,280 blocks out; the world tops out 1,093 blocks from the centre).
+- The spawn picker does not use `Feasibility` yet, so a world can start where the run stalls before the Nether fortress
+  or the stronghold comes into reach.
 - The requirements table is a first pass written from knowledge of the game, not from play. `husbandry/uh_oh` and
   `adventure/spear_many_mobs` are not in it.
 - With easy start off the search still takes the nearest column with wood, which is usually a tree as well.

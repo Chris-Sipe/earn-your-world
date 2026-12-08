@@ -58,6 +58,9 @@ jar {
 // The test server must start from an empty world: chunks or progress left by an earlier run would hide regressions.
 def cleanGameTestWorld = tasks.register('cleanGameTestWorld', Delete) {
 	delete layout.buildDirectory.dir('run/gameTest/world')
+	// A config written by an older build would hide a changed default.
+	delete layout.buildDirectory.file('run/gameTest/config/eyw.json')
+	delete layout.buildDirectory.file('run/clientGameTest/config/eyw.json')
 }
 tasks.matching { it.name == 'runGameTest' }.configureEach {
 	dependsOn cleanGameTestWorld
