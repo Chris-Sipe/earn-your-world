@@ -13,7 +13,7 @@
 
 ![The world growing from one column to a 151 block square](https://raw.githubusercontent.com/Chris-Sipe/earn-your-world/main/docs/growth.gif)
 
-You spawn on one block. Below it is a single column of the world, all the way down to bedrock. Around it is nothing.
+You spawn on top of one tree. Below it is a single column of the world, all the way down to bedrock. Around it is nothing.
 
 Every advancement you complete brings back more of the world.
 
@@ -34,6 +34,7 @@ there to see, mine under, or bridge to.
 
 - Works in the Overworld and the Nether. The End is unchanged.
 - Progress is shared. On a server, everyone works on the same world and each advancement counts once.
+- You can always get started: the mod picks a starting column with wood in it, by default a tree.
 - Only new worlds are affected. Your existing worlds load normally.
 - Server-side. On a multiplayer server only the server needs the mod; players join with a normal client.
 - There is no wall at the edge. Sneak.

@@ -18,6 +18,7 @@ public class EarnYourWorld implements ModInitializer {
 	public void onInitialize() {
 		EywConfig.load();
 		ChunkStash.init();
+		EywRules.init();
 
 		// The overworld is created before any chunk is generated, so the saved area is known in time.
 		ServerLevelEvents.LOAD.register((server, level) -> {

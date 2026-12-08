@@ -26,6 +26,16 @@ public final class EywConfig {
 	public boolean announce = true;
 	/** Upper bound on time spent revealing terrain per level per tick. */
 	public int revealMillisPerTick = 8;
+	/**
+	 * A dedicated server creates its world before anyone can change a game rule, so this switches easy start off there.
+	 * Easy start applies only when both this and the game rule are on.
+	 */
+	public boolean easyStart = true;
+	/** With easy start on, the most solid blocks a player has to dig before reaching wood. */
+	public int easyStartMaxDig = 5;
+	/** Limits on the search for a starting column with wood. */
+	public int startSearchChunks = 625;
+	public int startSearchSeconds = 30;
 
 	public static EywConfig get() {
 		return instance;

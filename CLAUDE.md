@@ -30,8 +30,9 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
 
 ## How it works
 
-- `SpawnPicker` replaces vanilla's initial spawn search (mixin on `MinecraftServer.setInitialSpawn`). It picks the centre column
-  from generator height queries, without generating chunks, and creates `EywState`. That method only runs for brand-new worlds,
+- `SpawnPicker` replaces vanilla's initial spawn search (mixin on `MinecraftServer.setInitialSpawn`). It generates chunks near
+  the origin to FEATURES status (trees and structures placed, not yet carved), picks the nearest column with enough reachable
+  wood for a table and a pickaxe, and creates `EywState`. The `eyw:easy_start` game rule limits how deep the wood may be. That method only runs for brand-new worlds,
   so a world without `EywState` is never touched.
 - `Carver` runs at the head of the chunk LIGHT step (mixin on `ChunkStatusTasks.light`). It copies the chunk's block sections
   into a `ChunkStash` attachment and clears every column outside the unlocked `Region`. LIGHT is the first point at which no
@@ -56,6 +57,9 @@ so each size contains the previous one.
 
 ## Not done yet
 
+- A feasibility checker for the whole advancement list (structures, biomes and resources reachable in order). Only the
+  first two steps, crafting table and wooden pickaxe, are checked today.
+- With easy start off the search still takes the nearest column with wood, which is usually a tree as well.
 - A full survival playthrough. Structure-dependent advancements (fortress, stronghold, monument, trial chambers, ancient city)
   have not been checked in play.
 - Generation speed and memory have not been measured against vanilla.

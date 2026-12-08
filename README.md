@@ -38,6 +38,18 @@ world border to one block and widens it as you earn advancements. Drop the zip i
 a world. Stand still for a second after joining: the block you are on becomes the centre. Tier values can be changed with
 `/scoreboard players set #goal eyw 5` (`#task`, `#goal`, `#challenge`, `#hidden`).
 
+## The start
+
+The mod picks a starting column you can actually begin from. It checks the real blocks near the world origin for a column
+with enough wood for a crafting table and a wooden pickaxe.
+
+- **Easy start on** (the default): wood is within 5 blocks of where you stand. In practice you spawn on top of a tree.
+- **Easy start off**: wood is guaranteed somewhere in the column, at any depth.
+
+In single-player it is a game rule, "Earn Your World: easy start", on the Create World screen under Game Rules.
+A dedicated server creates its world before anyone can set a game rule, so use `easyStart` in the config there.
+The choice is read once, when the world is created.
+
 ## How it behaves
 
 - Progress is shared by everyone in the world. Each advancement counts once, no matter who earns it.
@@ -69,6 +81,9 @@ a world. Stand still for a second after joining: the block you are on becomes th
 | `affectNether` | `true` | When false, the Nether generates normally |
 | `announce` | `true` | Chat message on each expansion |
 | `revealMillisPerTick` | `8` | Time budget for revealing terrain each tick |
+| `easyStart` | `true` | Set false for a start where the wood may be deep (see The start) |
+| `easyStartMaxDig` | `5` | With easy start, the most blocks you dig before reaching wood |
+| `startSearchChunks`, `startSearchSeconds` | `625`, `30` | Limits on the search for a starting column |
 
 ## Building
 
