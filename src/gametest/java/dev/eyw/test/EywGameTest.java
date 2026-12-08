@@ -66,6 +66,15 @@ public class EywGameTest {
 			helper.assertTrue(solidBlocks(level, x, z - 11) == 0, name + ": -11 should still be void at side 21");
 		}
 
+		// The border is still smaller than a chunk, yet mobs must be able to spawn in the chunk it sits in.
+		dev.eyw.Border.tick(server);
+		net.minecraft.world.level.border.WorldBorder border = overworld.getWorldBorder();
+		net.minecraft.world.level.ChunkPos centreChunk = net.minecraft.world.level.ChunkPos.containing(new BlockPos(cx, 0, cz));
+		helper.assertTrue(!border.isWithinBounds(centreChunk), "the centre chunk should not fit inside the small border");
+		helper.assertTrue(dev.eyw.Border.touches(border, centreChunk), "the centre chunk touches the border, so mobs may spawn in it");
+		helper.assertTrue(!dev.eyw.Border.touches(border, net.minecraft.world.level.ChunkPos.containing(new BlockPos(cx + 70, 0, cz + 70))),
+			"a chunk outside the border should not allow mob spawning");
+
 		// A chunk that is entirely inside the square gives up its stash.
 		Progress.setPoints(server, state, 100);
 		Revealer.flush(overworld);

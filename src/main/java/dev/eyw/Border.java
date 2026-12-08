@@ -13,6 +13,12 @@ import net.minecraft.world.level.border.WorldBorder;
 public final class Border {
 	private static final int GROW_TICKS = 40;
 
+	/** Whether any column of the chunk is inside the border. Vanilla's own test wants the whole chunk inside. */
+	public static boolean touches(final net.minecraft.world.level.border.WorldBorder border, final net.minecraft.world.level.ChunkPos pos) {
+		return pos.getMaxBlockX() + 1 > border.getMinX() && pos.getMinBlockX() < border.getMaxX()
+			&& pos.getMaxBlockZ() + 1 > border.getMinZ() && pos.getMinBlockZ() < border.getMaxZ();
+	}
+
 	public static void tick(final MinecraftServer server) {
 		Runtime.Snapshot snapshot = Runtime.snapshot();
 		if (snapshot == null || Runtime.state(server) == null) {

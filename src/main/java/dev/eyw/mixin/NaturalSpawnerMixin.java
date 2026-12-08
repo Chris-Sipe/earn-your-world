@@ -24,7 +24,7 @@ abstract class NaturalSpawnerMixin {
 		if (Runtime.snapshot() == null) {
 			return;
 		}
-		if (nearestPlayerDistanceSqr <= 576.0) {
+		if (nearestPlayerDistanceSqr <= 576.0 || !level.getWorldBorder().isWithinBounds(pos)) {
 			cir.setReturnValue(false);
 			return;
 		}
