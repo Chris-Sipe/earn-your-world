@@ -3,7 +3,9 @@ package dev.eyw;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.server.level.ServerPlayer;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -41,14 +43,22 @@ public final class Revealer {
 	 * one update per block. A client applies and lights block updates one at a time, which stutters badly when a whole
 	 * ring of chunks appears; a chunk packet is what normal chunk loading uses.
 	 */
-	private static final int BULK_COLUMNS = 48;
-	/** Ticks between filling a chunk and sending it, so the light engine has usually caught up. Late light follows by itself. */
+	private static final int BULK_COLUMNS = 16;
+	/** Ticks between filling a chunk and sending it, so the light engine has usually caught up. */
 	private static final int RESEND_DELAY = 3;
+	/**
+	 * Ticks after a quiet fill at which the light of the chunk and its eight neighbours is sent again. The game only
+	 * sends light changes for chunks on the rim of a player's view and expects clients to work out the rest from block
+	 * updates, which a quiet fill does not send. Each later fill next door pushes this back, so it goes out once things settle.
+	 */
+	private static final int RELIGHT_DELAY = 20;
 	private static final int QUIET_FLAGS = PLACE_FLAGS & ~Block.UPDATE_CLIENTS;
 
 	private static final class LevelQueue {
 		/** Chunks filled quietly, waiting to be sent whole: packed position to the tick they are due. */
 		final Long2IntOpenHashMap resend = new Long2IntOpenHashMap();
+		/** Chunks whose light is sent again once filling nearby has settled: packed position to the tick they are due. */
+		final Long2IntOpenHashMap relight = new Long2IntOpenHashMap();
 		final LongOpenHashSet loaded = new LongOpenHashSet();
 		final LongArrayList work = new LongArrayList();
 		int workIndex;
@@ -111,11 +121,16 @@ public final class Revealer {
 	}
 
 	private static void sendDue(final ServerLevel level, final LevelQueue queue) {
-		if (queue.resend.isEmpty()) {
+		sendDue(level, queue.resend, true);
+		sendDue(level, queue.relight, false);
+	}
+
+	private static void sendDue(final ServerLevel level, final Long2IntOpenHashMap due, final boolean wholeChunk) {
+		if (due.isEmpty()) {
 			return;
 		}
 		int now = level.getServer().getTickCount();
-		for (ObjectIterator<Long2IntMap.Entry> it = queue.resend.long2IntEntrySet().fastIterator(); it.hasNext();) {
+		for (ObjectIterator<Long2IntMap.Entry> it = due.long2IntEntrySet().fastIterator(); it.hasNext();) {
 			Long2IntMap.Entry entry = it.next();
 			if (entry.getIntValue() > now) {
 				continue;
@@ -129,7 +144,9 @@ public final class Revealer {
 			}
 			List<ServerPlayer> watching = level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false);
 			if (!watching.isEmpty()) {
-				ClientboundLevelChunkWithLightPacket packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
+				Packet<?> packet = wholeChunk
+					? new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null)
+					: new ClientboundLightUpdatePacket(chunk.getPos(), level.getLightEngine(), null, null);
 				for (ServerPlayer player : watching) {
 					player.connection.send(packet);
 				}
@@ -199,13 +216,14 @@ public final class Revealer {
 
 		int baseX = chunkPos.getMinBlockX();
 		int baseZ = chunkPos.getMinBlockZ();
-		boolean[] opening = new boolean[256];
+		int[] opening = new int[256];
 		int openCount = 0;
 		for (int z = 0; z < 16; z++) {
 			for (int x = 0; x < 16; x++) {
 				boolean open = region.contains(baseX + x, baseZ + z) && !previous.contains(baseX + x, baseZ + z);
-				opening[z << 4 | x] = open;
-				openCount += open ? 1 : 0;
+				if (open) {
+					opening[openCount++] = z << 4 | x;
+				}
 			}
 		}
 		boolean any = openCount > 0;
@@ -214,7 +232,13 @@ public final class Revealer {
 		if (bulk) {
 			LevelQueue levelQueue = QUEUES.get(level.dimension());
 			if (levelQueue != null) {
-				levelQueue.resend.put(chunkPos.pack(), level.getServer().getTickCount() + RESEND_DELAY);
+				int now = level.getServer().getTickCount();
+				levelQueue.resend.put(chunkPos.pack(), now + RESEND_DELAY);
+				for (int dz = -1; dz <= 1; dz++) {
+					for (int dx = -1; dx <= 1; dx++) {
+						levelQueue.relight.put(ChunkPos.pack(chunkPos.x() + dx, chunkPos.z() + dz), now + RELIGHT_DELAY);
+					}
+				}
 			}
 		}
 
@@ -223,20 +247,17 @@ public final class Revealer {
 			for (ChunkStash.Section section : stash.sections()) {
 				int baseY = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(section.index()));
 				for (int y = 0; y < 16; y++) {
-					for (int z = 0; z < 16; z++) {
-						for (int x = 0; x < 16; x++) {
-							if (!opening[z << 4 | x]) {
-								continue;
-							}
-							BlockState state = section.states().get(x, y, z);
-							if (state.isAir()) {
-								continue;
-							}
-							pos.set(baseX + x, baseY + y, baseZ + z);
-							// Never overwrite something a player built out into the void.
-							if (level.getBlockState(pos).isAir()) {
-								level.setBlock(pos, state, flags);
-							}
+					for (int i = 0; i < openCount; i++) {
+						int x = opening[i] & 15;
+						int z = opening[i] >> 4;
+						BlockState state = section.states().get(x, y, z);
+						if (state.isAir()) {
+							continue;
+						}
+						pos.set(baseX + x, baseY + y, baseZ + z);
+						// Never overwrite something a player built out into the void.
+						if (chunk.getBlockState(pos).isAir()) {
+							level.setBlock(pos, state, flags);
 						}
 					}
 				}

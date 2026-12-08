@@ -27,6 +27,9 @@ public final class Sync {
 	private static final int MAX_MISSING = 120;
 	/** The feasibility report for the running world. The centre never moves, so it is worked out once per session. */
 	private static Feasibility.@Nullable Report report;
+	/** When each player was last sent the list, so a client cannot make the server build it many times a second. */
+	private static final Map<java.util.UUID, Integer> LAST_ROWS = new HashMap<>();
+	private static final int ROWS_MIN_TICKS = 5;
 
 	public static void init() {
 		Payloads.register();
@@ -36,6 +39,20 @@ public final class Sync {
 
 	public static void clear() {
 		report = null;
+		LAST_ROWS.clear();
+	}
+
+	/** Takes a report somebody else already paid for, so the list does not have to work it out again. */
+	public static void remember(final Feasibility.Report known) {
+		report = known;
+	}
+
+	/** Works the report out while the world is still loading, where a pause goes unnoticed, rather than on the first list request. */
+	public static void prepare(final MinecraftServer server) {
+		EywState state = Runtime.state(server);
+		if (state != null && report == null) {
+			report = Feasibility.analyse(server, state.centerX(), state.centerZ());
+		}
 	}
 
 	/** True when this player's client shows banners itself, so chat lines about growth would only repeat them. */
@@ -103,6 +120,12 @@ public final class Sync {
 		if (state == null) {
 			return;
 		}
+		int now = server.getTickCount();
+		Integer last = LAST_ROWS.get(player.getUUID());
+		if (last != null && now - last < ROWS_MIN_TICKS) {
+			return;
+		}
+		LAST_ROWS.put(player.getUUID(), now);
 		if (report == null) {
 			report = Feasibility.analyse(server, state.centerX(), state.centerZ());
 		}

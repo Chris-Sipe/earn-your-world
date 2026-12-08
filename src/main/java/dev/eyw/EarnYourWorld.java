@@ -28,6 +28,7 @@ public class EarnYourWorld implements ModInitializer {
 				Runtime.publish(level.getDataStorage().get(EywState.TYPE));
 			}
 		});
+		ServerLifecycleEvents.SERVER_STARTED.register(Sync::prepare);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			Runtime.clear();
 			Revealer.clear();

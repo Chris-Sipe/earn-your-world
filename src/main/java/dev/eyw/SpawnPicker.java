@@ -111,6 +111,7 @@ public final class SpawnPicker {
 
 		if (config.feasibleStart) {
 			Feasibility.Report report = Feasibility.analyse(level.getServer(), x, z);
+			dev.eyw.net.Sync.remember(report);
 			Feasibility.Entry end = report.entry("story/enter_the_end");
 			EarnYourWorld.LOGGER.info(
 				"From this centre {} of {} advancements are reachable; the End {}",

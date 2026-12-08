@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -80,6 +81,10 @@ public final class Carver {
 						BlockState state = section.getBlockState(x, y, z);
 						if (state.isAir()) {
 							continue;
+						}
+						if (PoiTypes.hasPoi(state)) {
+							// Beds, bells and job sites were registered when the village was placed; a hidden village must not count as one.
+							level.updatePOIOnBlockStateChange(pos.set(baseX + x, baseY + y, baseZ + z), state, AIR);
 						}
 						if (state.getLightEmission() > 0) {
 							// Light from this block may already have been spread; removing it through the chunk retracts it.

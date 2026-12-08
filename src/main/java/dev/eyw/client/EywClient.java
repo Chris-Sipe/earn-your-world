@@ -35,9 +35,22 @@ public class EywClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.Rows.TYPE, (payload, context) -> {
 			ClientState.rows = payload.rows();
 			ClientState.rowsVersion++;
-			// A goal that has been earned has done its job.
+			// A goal earned while playing has done its job. One that was already done when this world was joined is left
+			// alone: pins are shared between worlds, and it may still be open in the world it was pinned in.
 			ClientPrefs prefs = ClientPrefs.get();
-			if (prefs.pinned.removeIf(id -> payload.rows().stream().anyMatch(row -> row.done() && row.id().toString().equals(id)))) {
+			boolean changed = false;
+			for (Payloads.Row row : payload.rows()) {
+				String id = row.id().toString();
+				if (!prefs.pinned.contains(id)) {
+					continue;
+				}
+				if (!row.done()) {
+					ClientState.openGoals.add(id);
+				} else if (ClientState.openGoals.remove(id)) {
+					changed |= prefs.pinned.remove(id);
+				}
+			}
+			if (changed) {
 				prefs.save();
 			}
 		});

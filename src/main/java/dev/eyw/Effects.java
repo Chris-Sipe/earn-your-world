@@ -119,6 +119,7 @@ public final class Effects {
 	}
 
 	/** One wave: a curtain along the edge. The first is a bright flash; later ones climb, so the edge seems to pulse upward. */
+	// Sent to each player separately: the curtain is placed around that player, so others must not get a copy of it.
 	private static void sparkle(final ServerLevel level, final Region region, final int wave) {
 		for (ServerPlayer player : level.players()) {
 			int px = player.getBlockX();
@@ -143,19 +144,19 @@ public final class Effects {
 			// Shift the sample each wave so the gaps move and the curtain still looks continuous.
 			int step = Math.max(1, Math.ceilDiv(cells.size(), MAX_SPARKLES));
 			for (int i = wave % step; i < cells.size(); i += step) {
-				column(level, (int)cells.get(i)[0], y, (int)cells.get(i)[1], wave);
+				column(level, player, (int)cells.get(i)[0], y, (int)cells.get(i)[1], wave);
 			}
 		}
 	}
 
-	private static void column(final ServerLevel level, final int x, final double y, final int z, final int wave) {
-		level.sendParticles(ParticleTypes.END_ROD, x + 0.5, y, z + 0.5, 6, 0.35, 2.0, 0.35, 0.05);
+	private static void column(final ServerLevel level, final ServerPlayer player, final int x, final double y, final int z, final int wave) {
+		level.sendParticles(player, ParticleTypes.END_ROD, true, false, x + 0.5, y, z + 0.5, 6, 0.35, 2.0, 0.35, 0.05);
 		if (wave == 0) {
 			// The flash: a dense burst the full height of the curtain.
-			level.sendParticles(ParticleTypes.FIREWORK, x + 0.5, y + 5, z + 0.5, 10, 0.3, 6.0, 0.3, 0.15);
+			level.sendParticles(player, ParticleTypes.FIREWORK, true, false, x + 0.5, y + 5, z + 0.5, 10, 0.3, 6.0, 0.3, 0.15);
 		} else {
 			SimpleParticleType extra = wave % 2 == 1 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.TOTEM_OF_UNDYING;
-			level.sendParticles(extra, x + 0.5, y, z + 0.5, 4, 0.35, 2.0, 0.35, 0.08);
+			level.sendParticles(player, extra, true, false, x + 0.5, y, z + 0.5, 4, 0.35, 2.0, 0.35, 0.08);
 		}
 	}
 

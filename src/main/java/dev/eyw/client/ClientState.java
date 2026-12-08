@@ -29,6 +29,8 @@ public final class ClientState {
 	public static List<Payloads.Row> rows = List.of();
 	/** Bumped whenever {@link #rows} is replaced, so the screen knows to lay itself out again. */
 	public static int rowsVersion;
+	/** Pinned goals seen unfinished in this world during this session. */
+	public static final java.util.Set<String> openGoals = new java.util.HashSet<>();
 	public static final Deque<Shown> banners = new ArrayDeque<>();
 	/** When the world last grew, for the flash at the screen edges; 0 for never. */
 	public static long pulseMs;
@@ -66,6 +68,7 @@ public final class ClientState {
 	}
 
 	public static void clear() {
+		openGoals.clear();
 		status = null;
 		rows = List.of();
 		rowsVersion++;
