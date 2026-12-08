@@ -25,7 +25,7 @@ public class EywClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientPrefs.load();
-		ClientPlayNetworking.registerGlobalReceiver(Payloads.Status.TYPE, (payload, context) -> ClientState.status = payload);
+		ClientPlayNetworking.registerGlobalReceiver(Payloads.Status.TYPE, (payload, context) -> ClientState.setStatus(payload));
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.Banner.TYPE, (payload, context) -> {
 			ClientState.push(payload);
 			if (!ClientPrefs.get().pinned.isEmpty()) {

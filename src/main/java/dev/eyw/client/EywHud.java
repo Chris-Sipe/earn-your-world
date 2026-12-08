@@ -33,6 +33,8 @@ public final class EywHud {
 	private static final int PILL_GOLD = 0xFFC9961A;
 	private static final int PILL_GOLD_LIGHT = 0xFFE6B740;
 	private static final int TOP = 10;
+	private static final long CONFETTI_MS = 3600;
+	private static final int[] CONFETTI = {0xFF5C5C, 0xFFD23F, 0x4DFF6A, 0x4DC3FF, 0xC77DFF, 0xFFFFFF, 0xFF8AD8};
 	private static final long SLIDE_MS = 220;
 	private static final long HOLD_COMPLETE_MS = 4500;
 	private static final long HOLD_STEP_MS = 2600;
@@ -52,6 +54,9 @@ public final class EywHud {
 			return;
 		}
 		EywConfig config = EywConfig.get();
+		if (config.growEffects) {
+			pulse(graphics);
+		}
 		if (config.showReadout && !minecraft.getDebugOverlay().showDebugScreen()) {
 			readout(graphics, minecraft.font);
 		}
@@ -136,6 +141,88 @@ public final class EywHud {
 			graphics.pose().popMatrix();
 			graphics.text(font, total, centerX - font.width(total) / 2, y + PILL_HEIGHT + 20, WHITE, true);
 		}
+	}
+
+	/**
+	 * The world grew: a green glow sweeps in from the screen edges and fades, wherever the player is looking.
+	 * Gains of 50 or more turn it gold and rain confetti.
+	 */
+	private static void pulse(final GuiGraphicsExtractor graphics) {
+		if (ClientState.pulseMs == 0) {
+			return;
+		}
+		long age = System.currentTimeMillis() - ClientState.pulseMs;
+		int gain = ClientState.pulseGain;
+		boolean big = gain >= 50;
+		long glowMs = big ? 1600 : gain >= 10 ? 1100 : 800;
+		int width = graphics.guiWidth();
+		int height = graphics.guiHeight();
+		if (age < glowMs) {
+			float t = age / (float)glowMs;
+			// Snap on, ease off; bigger gains flash twice.
+			float strength = t < 0.08F ? t / 0.08F : (1 - t) * (1 - t);
+			if (gain >= 10) {
+				strength = Math.max(strength, 0.7F * (float)Math.max(0, Math.sin((t - 0.25) * Math.PI / 0.35)) * (t > 0.25F && t < 0.6F ? 1 : 0));
+			}
+			float peak = big ? 0.85F : gain >= 10 ? 0.7F : 0.55F;
+			int rgb = big ? 0xFFD23F : 0x4DFF6A;
+			int strips = big ? 22 : gain >= 10 ? 18 : 14;
+			int thick = Math.max(2, Math.min(width, height) / 90);
+			for (int i = 0; i < strips; i++) {
+				float falloff = 1 - i / (float)strips;
+				int alpha = Math.round(255 * peak * strength * falloff * falloff);
+				if (alpha <= 2) {
+					continue;
+				}
+				int color = alpha << 24 | rgb;
+				int a = i * thick;
+				int b = a + thick;
+				graphics.fill(a, a, width - a, b, color);
+				graphics.fill(a, height - b, width - a, height - a, color);
+				graphics.fill(a, b, b, height - b, color);
+				graphics.fill(width - b, b, width - a, height - b, color);
+			}
+		}
+		if (big && age < CONFETTI_MS) {
+			confetti(graphics, age, gain >= 100 ? 220 : 140, width, height);
+		}
+		if (age > Math.max(glowMs, big ? CONFETTI_MS : 0)) {
+			ClientState.pulseMs = 0;
+		}
+	}
+
+	/** Pieces are worked out from their index and the time alone, so nothing has to be stored per piece. */
+	private static void confetti(final GuiGraphicsExtractor graphics, final long age, final int count, final int width, final int height) {
+		float t = age / 1000F;
+		for (int i = 0; i < count; i++) {
+			float r1 = hash(i * 3 + 1);
+			float r2 = hash(i * 3 + 2);
+			float r3 = hash(i * 3 + 3);
+			float delay = r3 * 0.9F;
+			if (t < delay) {
+				continue;
+			}
+			float life = t - delay;
+			float x = r1 * width + (float)Math.sin(life * (3 + r2 * 4) + r3 * 6.28F) * (8 + r2 * 14);
+			float y = -6 + life * (60 + r2 * 80) + life * life * 25;
+			if (y > height) {
+				continue;
+			}
+			// Pieces tumble: the visible face narrows and widens.
+			float turn = (float)Math.abs(Math.sin(life * (5 + r1 * 6) + r2 * 6.28F));
+			int w = 2 + Math.round(2 * turn);
+			int h = 4 - Math.round(2 * turn);
+			int fade = age > CONFETTI_MS - 600 ? Math.round(255 * (CONFETTI_MS - age) / 600F) : 255;
+			graphics.fill(Math.round(x), Math.round(y), Math.round(x) + w, Math.round(y) + h, Math.max(0, fade) << 24 | CONFETTI[i % CONFETTI.length]);
+		}
+	}
+
+	private static float hash(final int n) {
+		int h = n * 0x9E3779B1;
+		h ^= h >>> 15;
+		h *= 0x85EBCA6B;
+		h ^= h >>> 13;
+		return (h & 0xFFFFFF) / (float)0x1000000;
 	}
 
 	/** Pinned advancements, top right, moved down when status effect icons are there. */

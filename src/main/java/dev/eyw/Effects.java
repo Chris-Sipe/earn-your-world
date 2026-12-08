@@ -18,14 +18,14 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 
 /**
- * What players hear and see when the world grows: a rising run of chimes for everyone, and waves of sparkles along the
- * new edge for players close enough to see it. Sent with vanilla packets, so it needs nothing on the client.
+ * What players hear and see when the world grows: a beacon charging and releasing into a chord for everyone, and waves
+ * of sparkles along the new edge for players close enough to see it. Sent with vanilla packets, so it needs nothing on the client.
  */
 public final class Effects {
-	private static final int SPARKLE_RANGE = 32;
-	private static final int MAX_SPARKLES = 420;
-	/** Semitone steps of a major chord, one octave and a bit: each note of the run is one of these. */
-	private static final int[] RUN = {0, 4, 7, 12, 16};
+	private static final int SPARKLE_RANGE = 40;
+	private static final int MAX_SPARKLES = 520;
+	/** Semitone steps of a major chord with the octave on top. */
+	private static final int[] CHORD = {0, 4, 7, 12};
 
 	private record Later(int dueTick, Runnable action) {
 	}
@@ -61,28 +61,41 @@ public final class Effects {
 			return;
 		}
 		int now = server.getTickCount();
-		// Bigger gains play a longer, higher run and more waves.
-		int notes = gained >= 100 ? 5 : gained >= 50 ? 5 : gained >= 10 ? 4 : 3;
-		int waves = gained >= 50 ? 6 : gained >= 10 ? 5 : 4;
-		float base = gained >= 100 ? 0.84F : gained >= 50 ? 0.75F : gained >= 10 ? 0.67F : 0.63F;
+		boolean medium = gained >= 10;
+		boolean big = gained >= 50;
+		boolean huge = gained >= 100;
 
-		toAll(server, SoundEvents.BEACON_POWER_SELECT, 0.9F, gained >= 10 ? 1.25F : 1.5F);
-		toAll(server, SoundEvents.AMETHYST_BLOCK_RESONATE, 1.6F, 1.0F);
-		for (int i = 0; i < notes; i++) {
-			float pitch = (float)(base * Math.pow(2, RUN[i] / 12.0));
-			boolean last = i == notes - 1;
-			queue.add(new Later(now + i * 2, () -> {
-				toAll(server, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.0F, pitch);
-				toAll(server, SoundEvents.AMETHYST_BLOCK_CHIME, 2.2F, Math.min(2.0F, pitch * 1.5F));
-				if (last) {
-					toAll(server, SoundEvents.PLAYER_LEVELUP, gained >= 10 ? 0.6F : 0.3F, 1.3F);
-					toAll(server, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.2F, 1.2F);
-				}
-			}));
+		// The charge: a beacon powering up, lower and heavier the more was earned.
+		toAll(server, SoundEvents.BEACON_ACTIVATE, 1.4F, big ? 1.0F : medium ? 1.2F : 1.45F);
+		toAll(server, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.7F, big ? 0.9F : 1.3F);
+
+		// The release, a few ticks later: the beacon's confirm tone under a bright chord.
+		float base = huge ? 0.84F : big ? 0.75F : medium ? 0.67F : 0.63F;
+		queue.add(new Later(now + 5, () -> {
+			toAll(server, SoundEvents.BEACON_POWER_SELECT, 1.3F, big ? 1.0F : 1.25F);
+			for (int step : CHORD) {
+				toAll(server, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.8F, (float)(base * Math.pow(2, step / 12.0)));
+			}
+			toAll(server, SoundEvents.AMETHYST_BLOCK_CHIME, 2.2F, 1.2F);
+			toAll(server, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.0F, 1.3F);
+		}));
+		if (medium) {
+			queue.add(new Later(now + 9, () -> toAll(server, SoundEvents.PLAYER_LEVELUP, 0.8F, 1.2F)));
 		}
+		if (big) {
+			queue.add(new Later(now + 8, () -> toAll(server, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0F, 1.0F)));
+			queue.add(new Later(now + 14, () -> toAll(server, SoundEvents.FIREWORK_ROCKET_TWINKLE, 1.0F, 1.0F)));
+			queue.add(new Later(now + 20, () -> toAll(server, SoundEvents.FIREWORK_ROCKET_BLAST, 0.8F, 1.2F)));
+		}
+		if (huge) {
+			queue.add(new Later(now + 5, () -> toAll(server, SoundEvents.TOTEM_USE, 0.45F, 1.1F)));
+			queue.add(new Later(now + 26, () -> toAll(server, SoundEvents.FIREWORK_ROCKET_TWINKLE, 1.0F, 1.2F)));
+		}
+
+		int waves = big ? 12 : medium ? 9 : 7;
 		for (int wave = 0; wave < waves; wave++) {
 			int index = wave;
-			queue.add(new Later(now + wave * 6, () -> sparkleAll(server, index)));
+			queue.add(new Later(now + wave * 4, () -> sparkleAll(server, index)));
 		}
 	}
 
@@ -112,7 +125,8 @@ public final class Effects {
 		for (ServerPlayer player : level.players()) {
 			int px = player.getBlockX();
 			int pz = player.getBlockZ();
-			double y = player.getY() - 2 + wave * 2.5;
+			// Each wave sits higher than the last, then the cycle restarts: the edge reads as a wall of light pulsing upward.
+			double y = player.getY() - 3 + (wave % 5) * 3.0;
 			for (int x = Math.max(region.minX(), px - SPARKLE_RANGE); x <= Math.min(region.maxX(), px + SPARKLE_RANGE); x++) {
 				for (int z : new int[] {region.minZ(), region.maxZ()}) {
 					if (Math.abs(z - pz) <= SPARKLE_RANGE && seen.size() < MAX_SPARKLES && seen.add(((long)x << 32) ^ (z & 0xFFFFFFFFL))) {
@@ -131,9 +145,14 @@ public final class Effects {
 	}
 
 	private static void column(final ServerLevel level, final int x, final double y, final int z, final int wave) {
-		level.sendParticles(ParticleTypes.END_ROD, x + 0.5, y, z + 0.5, 3, 0.3, 1.5, 0.3, 0.04);
-		SimpleParticleType extra = wave == 0 ? ParticleTypes.FIREWORK : wave % 2 == 1 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.TOTEM_OF_UNDYING;
-		level.sendParticles(extra, x + 0.5, y, z + 0.5, wave == 0 ? 4 : 2, 0.3, 1.5, 0.3, wave == 0 ? 0.12 : 0.06);
+		level.sendParticles(ParticleTypes.END_ROD, x + 0.5, y, z + 0.5, 6, 0.35, 2.0, 0.35, 0.05);
+		if (wave == 0) {
+			// The flash: a dense burst the full height of the curtain.
+			level.sendParticles(ParticleTypes.FIREWORK, x + 0.5, y + 5, z + 0.5, 10, 0.3, 6.0, 0.3, 0.15);
+		} else {
+			SimpleParticleType extra = wave % 2 == 1 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.TOTEM_OF_UNDYING;
+			level.sendParticles(extra, x + 0.5, y, z + 0.5, 4, 0.35, 2.0, 0.35, 0.08);
+		}
 	}
 
 	private Effects() {

@@ -114,6 +114,15 @@ public class EywClientTest implements FabricClientGameTest {
 			context.runOnClient(client -> client.gui.setScreen(null));
 			context.waitTicks(10);
 			shot(context, "10-goals");
+			// The flash and confetti run on the wall clock, so these catch whatever moment the screenshot lands on.
+			context.waitTicks(100);
+			server.runCommand("eyw add 1");
+			context.waitTicks(3);
+			shot(context, "11-pulse-small");
+			context.waitTicks(60);
+			server.runCommand("eyw add 50");
+			context.waitTicks(3);
+			shot(context, "12-pulse-big");
 		}
 	}
 

@@ -30,6 +30,20 @@ public final class ClientState {
 	/** Bumped whenever {@link #rows} is replaced, so the screen knows to lay itself out again. */
 	public static int rowsVersion;
 	public static final Deque<Shown> banners = new ArrayDeque<>();
+	/** When the world last grew, for the flash at the screen edges; 0 for never. */
+	public static long pulseMs;
+	/** How many blocks that growth was. */
+	public static int pulseGain;
+
+	public static void setStatus(final Payloads.Status next) {
+		if (status != null && status.active() && next.active() && next.points() > status.points()) {
+			long now = System.currentTimeMillis();
+			// Several awards in one moment count as one bigger pulse.
+			pulseGain = now - pulseMs < 400 ? pulseGain + next.points() - status.points() : next.points() - status.points();
+			pulseMs = now;
+		}
+		status = next;
+	}
 
 	public static boolean active() {
 		return status != null && status.active();
@@ -56,6 +70,7 @@ public final class ClientState {
 		rows = List.of();
 		rowsVersion++;
 		banners.clear();
+		pulseMs = 0;
 	}
 
 	private ClientState() {
