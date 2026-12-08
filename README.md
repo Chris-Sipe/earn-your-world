@@ -80,10 +80,6 @@ With the default values, earning all 126 advancements is worth 2,185 blocks, so 
 the centre can ever appear. The run usually stalls well before that: a fortress, village or stronghold that is further
 out than the advancements before it can pay for stops everything behind it.
 
-That stall is what `keepGrowing` (on by default) removes. Once every advancement that fits in the world has been
-earned, the world grows to the nearest one still missing, and so on, so no advancement is ever off the map. Only
-something the generator cannot find at all (no such biome within 6,400 blocks, for example) stays out of reach.
-
 The rules live in `eyw/requirements.json` inside the jar. Mob drops, trades, luck and skill are not modelled.
 
 ## Commands
@@ -130,7 +126,6 @@ Players on a server who do not have the mod get chat messages instead.
 | `showReadout` | `true` | Your game only: the world-size readout in the corner |
 | `revealMillisPerTick` | `8` | Time budget for revealing terrain each tick |
 | `feasibleStart` | `true` | Place the centre where the most advancements are reachable. When false, near the world origin |
-| `keepGrowing` | `true` | When everything the current size allows is earned and other advancements lie further out, grow to the nearest one, so nothing is ever off the map |
 | `easyStart` | `true` | Set false for a start where the wood may be deep (see The start) |
 | `easyStartMaxDig` | `5` | With easy start, the most blocks you dig before reaching wood |
 | `startSearchChunks`, `startSearchSeconds` | `625`, `30` | Limits on the search for a starting column |

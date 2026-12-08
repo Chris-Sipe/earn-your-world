@@ -107,10 +107,8 @@ public final class EywCommand {
 		List<String> lines = new ArrayList<>();
 		lines.add("Feasibility for the centre at x=" + report.centerX() + ", z=" + report.centerZ() + ":");
 		lines.add(
-			report.reachableCount() + " of " + report.entries().size() + " advancements are reachable. Earned blocks take the world to "
-				+ report.earnedSide() + " wide" + (report.finalSide() > report.earnedSide()
-					? "; it then keeps growing, up to " + report.finalSide() + " wide, to bring the rest in."
-					: " (" + report.maxSide() + " if every advancement were possible).")
+			report.reachableCount() + " of " + report.entries().size() + " advancements are reachable. The world can grow to "
+				+ report.finalSide() + " wide (" + report.maxSide() + " if every advancement were possible)."
 		);
 		lines.add(milestone(report, "The Nether", "story/enter_the_nether"));
 		lines.add(milestone(report, "The End", "story/enter_the_end"));

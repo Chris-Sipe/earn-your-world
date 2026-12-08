@@ -43,40 +43,6 @@ public final class Progress {
 			EarnYourWorld.LOGGER.info("{} earned {}: +{} ({}), world is now {} wide", player.getName().getString(), holder.id(), blocks, tier, side);
 		}
 		Sync.advancementDone(server, player, holder, display, blocks, side);
-		keepGrowing(server);
-	}
-
-	/**
-	 * If nothing left to earn fits in the world as it is, grows it to the nearest advancement that lies further out.
-	 * This is what keeps every advancement on the map: earned blocks alone stop short of the far ones.
-	 */
-	public static void keepGrowing(final MinecraftServer server) {
-		EywState state = Runtime.state(server);
-		EywConfig config = EywConfig.get();
-		if (state == null || !config.keepGrowing) {
-			return;
-		}
-		int side = config.sideFor(state.points());
-		int next = Feasibility.UNREACHABLE;
-		for (Feasibility.Entry entry : Sync.report(server).entries()) {
-			if (state.isAwarded(entry.id())) {
-				continue;
-			}
-			if (entry.need().side() <= side) {
-				return;
-			}
-			next = Math.min(next, entry.need().side());
-		}
-		if (next == Feasibility.UNREACHABLE) {
-			return;
-		}
-		setPoints(server, state, config.pointsForSide(next));
-		int grown = config.sideFor(state.points());
-		server.getPlayerList().broadcastSystemMessage(
-			Component.literal("Everything in reach is earned. The world grows to " + grown + "×" + grown + " to bring the next advancement in.").withStyle(ChatFormatting.GREEN),
-			false
-		);
-		EarnYourWorld.LOGGER.info("Nothing left in reach; world grown to {} wide", grown);
 	}
 
 	/** Blocks awarded for an advancement. Hidden ones use their own tier whatever their frame. */

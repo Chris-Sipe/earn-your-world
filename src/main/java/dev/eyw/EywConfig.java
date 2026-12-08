@@ -49,11 +49,6 @@ public final class EywConfig {
 	 * means within a few hundred blocks of a stronghold. When false it is placed near the world origin.
 	 */
 	public boolean feasibleStart = true;
-	/**
-	 * When every advancement the current size allows has been earned and others lie further out, the world grows to
-	 * the nearest of them. With this on no advancement is ever off the map. When false the world stops at what was earned.
-	 */
-	public boolean keepGrowing = true;
 	/** Limits on the search for a starting column with wood. */
 	public int startSearchChunks = 625;
 	public int startSearchSeconds = 30;
@@ -83,12 +78,6 @@ public final class EywConfig {
 	/** The size players talk in: the starting size plus every block earned. One step of it moves every edge. */
 	public int sizeFor(final int points) {
 		return this.startSize + points;
-	}
-
-	/** The fewest points that make the world at least this wide. */
-	public int pointsForSide(final int side) {
-		int each = this.growEachSide ? 2 : 1;
-		return Math.max(0, (side - this.startSize + each - 1) / each);
 	}
 
 	public int sideFor(final int points) {
