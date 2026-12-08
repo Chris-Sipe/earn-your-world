@@ -36,6 +36,8 @@ public final class EywConfig {
 	/** Limits on the search for a starting column with wood. */
 	public int startSearchChunks = 625;
 	public int startSearchSeconds = 30;
+	/** How many chunks out from the centre /eyw feasibility counts real blocks. Past that, ores are assumed. */
+	public int feasibilityScanChunks = 4;
 
 	public static EywConfig get() {
 		return instance;

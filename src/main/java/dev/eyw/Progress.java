@@ -19,27 +19,8 @@ public final class Progress {
 		}
 
 		EywConfig config = EywConfig.get();
-		int blocks;
-		String tier;
-		if (display.hidden()) {
-			blocks = config.hiddenBlocks;
-			tier = "hidden";
-		} else {
-			switch (display.type()) {
-				case GOAL -> {
-					blocks = config.goalBlocks;
-					tier = "goal";
-				}
-				case CHALLENGE -> {
-					blocks = config.challengeBlocks;
-					tier = "challenge";
-				}
-				default -> {
-					blocks = config.taskBlocks;
-					tier = "task";
-				}
-			}
-		}
+		int blocks = blocksFor(display);
+		String tier = display.hidden() ? "hidden" : display.type().getSerializedName();
 
 		setPoints(server, state, state.points() + blocks);
 		if (config.announce && blocks != 0) {
@@ -52,6 +33,19 @@ public final class Progress {
 					false
 				);
 		}
+	}
+
+	/** Blocks awarded for an advancement. Hidden ones use their own tier whatever their frame. */
+	public static int blocksFor(final DisplayInfo display) {
+		EywConfig config = EywConfig.get();
+		if (display.hidden()) {
+			return config.hiddenBlocks;
+		}
+		return switch (display.type()) {
+			case GOAL -> config.goalBlocks;
+			case CHALLENGE -> config.challengeBlocks;
+			default -> config.taskBlocks;
+		};
 	}
 
 	public static void setPoints(final MinecraftServer server, final EywState state, final int points) {

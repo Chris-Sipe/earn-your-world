@@ -3,6 +3,8 @@ package dev.eyw.test;
 import dev.eyw.ChunkStash;
 import dev.eyw.EywConfig;
 import dev.eyw.EywState;
+import dev.eyw.Feasibility;
+import java.util.List;
 import dev.eyw.Progress;
 import dev.eyw.Region;
 import dev.eyw.Revealer;
@@ -133,6 +135,14 @@ public class EywGameTest {
 		helper.assertTrue(state.points() == expected, "an advancement should only count once per world");
 
 		Progress.setPoints(server, state, before);
+		helper.succeed();
+	}
+
+	/** The requirements table must only name advancements, blocks, structures and biomes this game version has. */
+	@GameTest
+	public void feasibilityTableMatchesTheGame(final GameTestHelper helper) {
+		List<String> problems = Feasibility.validate(helper.getLevel().getServer());
+		helper.assertTrue(problems.isEmpty(), "requirements.json: " + String.join("; ", problems));
 		helper.succeed();
 	}
 

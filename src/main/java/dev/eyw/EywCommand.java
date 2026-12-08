@@ -4,6 +4,10 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
@@ -14,7 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-/** /eyw status for everyone; /eyw add, /eyw set and /eyw probe for operators. */
+/** /eyw status for everyone; /eyw add, /eyw set, /eyw probe and /eyw feasibility for operators. */
 public final class EywCommand {
 	public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(
@@ -30,6 +34,12 @@ public final class EywCommand {
 										.executes(c -> probe(c.getSource(), IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z")))
 								)
 						)
+				)
+				.then(
+					Commands.literal("feasibility")
+						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.executes(c -> feasibility(c.getSource(), false))
+						.then(Commands.literal("detail").executes(c -> feasibility(c.getSource(), true)))
 				)
 				.then(
 					Commands.literal("add")
@@ -84,6 +94,58 @@ public final class EywCommand {
 			false
 		);
 		return count;
+	}
+
+	/** Which advancements this world can reach, and what stops the rest. */
+	private static int feasibility(final CommandSourceStack source, final boolean detail) {
+		EywState state = Runtime.state(source.getServer());
+		if (state == null) {
+			source.sendFailure(Component.literal("This world was not created with Earn Your World."));
+			return 0;
+		}
+		Feasibility.Report report = Feasibility.analyse(source.getServer(), state.centerX(), state.centerZ());
+		List<String> lines = new ArrayList<>();
+		lines.add("Feasibility for the centre at x=" + report.centerX() + ", z=" + report.centerZ() + ":");
+		lines.add(
+			report.reachableCount() + " of " + report.entries().size() + " advancements are reachable. The world can grow to "
+				+ report.finalSide() + " wide (" + report.maxSide() + " if every advancement were possible)."
+		);
+		lines.add(milestone(report, "The Nether", "story/enter_the_nether"));
+		lines.add(milestone(report, "The End", "story/enter_the_end"));
+		if (detail) {
+			lines.add("In the order they open up (world size needed, then what decides it):");
+			report.entries().stream()
+				.filter(Feasibility.Entry::reachable)
+				.sorted(Comparator.comparingInt((Feasibility.Entry e) -> e.need().side()).thenComparing(e -> e.id().toString()))
+				.forEach(e -> lines.add("  " + e.need().side() + "  " + e.id().getPath() + (e.need().why().isEmpty() ? "" : "  <- " + e.need().why())));
+		}
+		Map<String, List<Feasibility.Entry>> blocked = Feasibility.blockedByReason(report);
+		if (!blocked.isEmpty()) {
+			lines.add("Out of reach:");
+			blocked.forEach((why, entries) -> {
+				int side = entries.get(0).need().side();
+				String needs = side == Feasibility.UNREACHABLE ? "" : " (needs a world " + side + " wide)";
+				lines.add("  " + why + needs + ": " + String.join(", ", entries.stream().map(e -> e.id().getPath()).toList()));
+			});
+		}
+		if (!report.unchecked().isEmpty()) {
+			lines.add("Not checked: " + String.join(", ", report.unchecked().stream().map(id -> id.getPath()).toList()));
+		}
+		lines.add("Mob drops, trades and luck are not checked. Structure distances are to where the structure starts.");
+		for (String line : lines) {
+			source.sendSuccess(() -> Component.literal(line), false);
+		}
+		return (int)report.reachableCount();
+	}
+
+	private static String milestone(final Feasibility.Report report, final String name, final String path) {
+		Feasibility.Entry entry = report.entry(path);
+		if (entry == null) {
+			return name + ": not an advancement in this game version.";
+		}
+		return entry.reachable()
+			? name + ": reachable once the world is " + Math.max(entry.need().side(), 1) + " wide (" + entry.need().why() + ")."
+			: name + ": out of reach (" + entry.need().why() + ").";
 	}
 
 	private static int status(final CommandSourceStack source) {

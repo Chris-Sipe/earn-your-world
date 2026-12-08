@@ -59,6 +59,19 @@ The choice is read once, when the world is created.
 - Blocks you place out in the void are kept when terrain is revealed around them.
 - Revealed water and lava stay still until something disturbs them.
 
+## Can this world be finished?
+
+`/eyw feasibility` answers that for the world you are in. For each advancement it works out the smallest world that
+contains what the advancement needs: ores, lava and water are counted from the real hidden terrain near the centre,
+and structures and biomes are located through the world generator. It then plays the run forward, earning whatever
+the current size allows and growing by what that awards, and reports where it gets stuck.
+
+With the default values, earning all 126 advancements makes the world 2,186 blocks wide, so anything more than about
+1,090 blocks from the centre can never appear. Strongholds generate at least 1,280 blocks from the world origin,
+which means a world centred near the origin cannot reach the End unless you raise the blocks per advancement.
+
+The rules live in `eyw/requirements.json` inside the jar. Mob drops, trades, luck and skill are not modelled.
+
 ## Commands
 
 | Command | Who | What |
@@ -67,6 +80,8 @@ The choice is read once, when the world is created.
 | `/eyw add <blocks>` | operators | Grow or shrink the count (the world never un-reveals) |
 | `/eyw set <blocks>` | operators | Set the count |
 | `/eyw probe <x> <z>` | operators | Report what is in a column |
+| `/eyw feasibility` | operators | Which advancements this world can reach, and what blocks the rest |
+| `/eyw feasibility detail` | operators | The same, plus every reachable advancement with the world size it needs |
 
 ## Settings
 
@@ -84,6 +99,7 @@ The choice is read once, when the world is created.
 | `easyStart` | `true` | Set false for a start where the wood may be deep (see The start) |
 | `easyStartMaxDig` | `5` | With easy start, the most blocks you dig before reaching wood |
 | `startSearchChunks`, `startSearchSeconds` | `625`, `30` | Limits on the search for a starting column |
+| `feasibilityScanChunks` | `4` | How far from the centre `/eyw feasibility` counts real blocks |
 
 ## Building
 

@@ -40,6 +40,10 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
 - `Revealer` runs each level tick. For loaded chunks whose stash is behind the current size, it writes the stashed blocks,
   block entities and entities back, nearest chunk first, within a time budget. Unloaded chunks catch up when they load.
 - `Progress` receives completed advancements (mixin on `PlayerAdvancements.award`) and converts them to blocks by tier.
+- `Feasibility` answers "which advancements can this world reach". `src/main/resources/eyw/requirements.json` lists what each
+  advancement needs; each need becomes a minimum world side (blocks counted from stashed terrain, structures and biomes
+  from the generator); a greedy pass then simulates the run. The `feasibilityTableMatchesTheGame` test fails if the table
+  names an advancement, block, structure or biome the game does not have, so run it after a game update.
 - `Runtime` holds an immutable snapshot of centre and size for generation worker threads. Everything else is server-thread only.
 
 Side length is `startSize + points`. `Region.of` centres odd sizes and extends even sizes one block towards negative X/Z,
@@ -57,8 +61,10 @@ so each size contains the previous one.
 
 ## Not done yet
 
-- A feasibility checker for the whole advancement list (structures, biomes and resources reachable in order). Only the
-  first two steps, crafting table and wooden pickaxe, are checked today.
+- The spawn picker does not use `Feasibility` yet. A centre near the origin can never reach a stronghold with the default
+  tier values (strongholds start 1,280 blocks out; the world tops out 1,093 blocks from the centre).
+- The requirements table is a first pass written from knowledge of the game, not from play. `husbandry/uh_oh` and
+  `adventure/spear_many_mobs` are not in it.
 - With easy start off the search still takes the nearest column with wood, which is usually a tree as well.
 - A full survival playthrough. Structure-dependent advancements (fortress, stronghold, monument, trial chambers, ancient city)
   have not been checked in play.
