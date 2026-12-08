@@ -32,11 +32,13 @@ public class EarnYourWorld implements ModInitializer {
 			Runtime.clear();
 			Revealer.clear();
 			Sync.clear();
+			Effects.clear();
 		});
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> Revealer.onChunkLoad(level, chunk));
 		ServerChunkEvents.CHUNK_UNLOAD.register(Revealer::onChunkUnload);
 		ServerTickEvents.END_LEVEL_TICK.register(Revealer::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Border::tick);
+		ServerTickEvents.END_SERVER_TICK.register(Effects::tick);
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> EywCommand.register(dispatcher));
 	}
 }

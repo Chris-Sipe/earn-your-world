@@ -19,7 +19,22 @@ public final class Payloads {
 	public static final int FRAME_CHALLENGE = 2;
 
 	/** World size and score, sent on join and whenever either changes. */
-	public record Status(boolean active, int side, int points, int earned, int total) implements CustomPacketPayload {
+	public record Status(boolean active, int side, int points, int earned, int total, int startSize, int perBlock) implements CustomPacketPayload {
+		/** The number players talk in: the starting size plus every block earned. */
+		public int size() {
+			return this.startSize + this.points;
+		}
+
+		/** The size at which the world is {@code side} blocks across. */
+		public int sizeForSide(final int side) {
+			return this.startSize + Math.ceilDiv(Math.max(0, side - this.startSize), Math.max(1, this.perBlock));
+		}
+
+		/** "12 (23 × 23)". */
+		public String sizeText() {
+			return this.size() + " (" + this.side + " × " + this.side + ")";
+		}
+
 		public static final Type<Status> TYPE = Payloads.id("status");
 		public static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.of((buf, v) -> {
 			buf.writeBoolean(v.active);
@@ -27,7 +42,9 @@ public final class Payloads {
 			buf.writeVarInt(v.points);
 			buf.writeVarInt(v.earned);
 			buf.writeVarInt(v.total);
-		}, buf -> new Status(buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
+			buf.writeVarInt(v.startSize);
+			buf.writeVarInt(v.perBlock);
+		}, buf -> new Status(buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
 
 		@Override
 		public Type<Status> type() {

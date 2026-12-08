@@ -63,8 +63,8 @@ public final class EywHud {
 
 	private static void readout(final GuiGraphicsExtractor graphics, final Font font) {
 		Payloads.Status status = ClientState.status;
-		String size = status.side() + " × " + status.side();
-		String earned = status.earned() + " / " + status.total();
+		String size = "Size " + status.size();
+		String earned = status.side() + " × " + status.side() + "  ·  " + status.earned() + "/" + status.total();
 		int width = 24 + Math.max(font.width(size), font.width(earned)) + 6;
 		graphics.fill(2, 2, 2 + width, 28, 0x90000000);
 		graphics.fakeItem(GRASS, 6, 7);
@@ -127,7 +127,7 @@ public final class EywHud {
 			int color = frameColor(banner.frame());
 			String gain = banner.blocks() > 0 ? "+" + banner.blocks() + (banner.blocks() == 1 ? " block" : " blocks") : "Already counted";
 			Payloads.Status status = ClientState.status;
-			String total = "Total " + status.side() + " × " + status.side();
+			String total = "Total " + status.sizeText();
 			int centerX = graphics.guiWidth() / 2;
 			graphics.pose().pushMatrix();
 			graphics.pose().translate(centerX, y + PILL_HEIGHT + 5);

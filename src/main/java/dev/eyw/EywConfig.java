@@ -75,6 +75,11 @@ public final class EywConfig {
 		}
 	}
 
+	/** The size players talk in: the starting size plus every block earned. One step of it moves every edge. */
+	public int sizeFor(final int points) {
+		return this.startSize + points;
+	}
+
 	public int sideFor(final int points) {
 		long side = (long)this.startSize + (long)points * (this.growEachSide ? 2 : 1);
 		return (int)Math.min(side, 59_999_968L);

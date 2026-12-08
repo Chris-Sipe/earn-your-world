@@ -247,7 +247,7 @@ public class EywScreen extends Screen {
 		Payloads.Status status = ClientState.status;
 		if (status != null) {
 			long possible = ClientState.rows.stream().filter(row -> this.group(row) <= 1).count();
-			String summary = "World " + status.side() + " × " + status.side() + "   ·   " + status.earned() + " of " + status.total() + " earned"
+			String summary = "Size " + status.sizeText() + "   ·   " + status.earned() + " of " + status.total() + " earned"
 				+ (ClientState.rows.isEmpty() || !ClientPrefs.get().hints ? "" : "   ·   " + possible + " possible now");
 			graphics.centeredText(this.font, summary, this.width / 2, 22, 0xFFE0E0E0);
 		}
@@ -322,7 +322,7 @@ public class EywScreen extends Screen {
 				stateColor = RED;
 			}
 			case 2 -> {
-				state = "This world must reach " + row.needSide() + " × " + row.needSide() + " first";
+				state = "This world must reach size " + (ClientState.status == null ? row.needSide() : ClientState.status.sizeForSide(row.needSide())) + " first";
 				stateColor = YELLOW;
 			}
 			default -> {

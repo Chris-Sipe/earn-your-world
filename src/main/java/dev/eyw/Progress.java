@@ -33,7 +33,7 @@ public final class Progress {
 		if (config.announce && blocks != 0) {
 			Component line = Component.literal("+" + blocks + (blocks == 1 ? " block" : " blocks"))
 				.withStyle(ChatFormatting.GREEN)
-				.append(Component.literal(" (" + tier + ") — world is now " + side + "×" + side).withStyle(ChatFormatting.GRAY));
+				.append(Component.literal(" (" + tier + ") — size " + config.sizeFor(state.points()) + " (" + side + "×" + side + ")").withStyle(ChatFormatting.GRAY));
 			// Clients with the mod show this as a banner instead.
 			for (ServerPlayer other : server.getPlayerList().getPlayers()) {
 				if (!Sync.hasMod(other)) {

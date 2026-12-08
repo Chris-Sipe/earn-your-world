@@ -157,7 +157,7 @@ public final class EywCommand {
 		int side = EywConfig.get().sideFor(state.points());
 		source.sendSuccess(
 			() -> Component.literal(
-				"World is " + side + "×" + side + " around x=" + state.centerX() + ", z=" + state.centerZ()
+				"Size " + EywConfig.get().sizeFor(state.points()) + " (" + side + "×" + side + ") around x=" + state.centerX() + ", z=" + state.centerZ()
 					+ ". " + state.points() + " blocks earned from " + state.awardedCount() + " advancements."
 			),
 			false
@@ -173,7 +173,7 @@ public final class EywCommand {
 		}
 		Progress.setPoints(source.getServer(), state, relative ? state.points() + blocks : blocks);
 		int side = EywConfig.get().sideFor(state.points());
-		source.sendSuccess(() -> Component.literal("World is now " + side + "×" + side + "."), true);
+		source.sendSuccess(() -> Component.literal("Size is now " + EywConfig.get().sizeFor(state.points()) + " (" + side + "×" + side + ")."), true);
 		return side;
 	}
 

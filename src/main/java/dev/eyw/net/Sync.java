@@ -55,7 +55,7 @@ public final class Sync {
 		}
 		EywState state = Runtime.state(server);
 		if (state == null) {
-			ServerPlayNetworking.send(player, new Payloads.Status(false, 0, 0, 0, 0));
+			ServerPlayNetworking.send(player, new Payloads.Status(false, 0, 0, 0, 0, 1, 2));
 			return;
 		}
 		int total = 0;
@@ -65,7 +65,8 @@ public final class Sync {
 			}
 		}
 		ServerPlayNetworking.send(
-			player, new Payloads.Status(true, EywConfig.get().sideFor(state.points()), state.points(), state.awardedCount(), total)
+			player,
+			new Payloads.Status(true, EywConfig.get().sideFor(state.points()), state.points(), state.awardedCount(), total, EywConfig.get().startSize, EywConfig.get().growEachSide ? 2 : 1)
 		);
 	}
 
