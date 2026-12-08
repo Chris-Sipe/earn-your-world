@@ -1,10 +1,8 @@
 package dev.eyw;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -23,7 +21,8 @@ import net.minecraft.sounds.SoundSource;
  */
 public final class Effects {
 	private static final int SPARKLE_RANGE = 40;
-	private static final int MAX_SPARKLES = 520;
+	/** Columns lit per wave. The edge is sampled evenly to stay under this, so a long edge costs no more than a short one. */
+	private static final int MAX_SPARKLES = 110;
 	/** Semitone steps of a major chord with the octave on top. */
 	private static final int[] CHORD = {0, 4, 7, 12};
 
@@ -121,25 +120,30 @@ public final class Effects {
 
 	/** One wave: a curtain along the edge. The first is a bright flash; later ones climb, so the edge seems to pulse upward. */
 	private static void sparkle(final ServerLevel level, final Region region, final int wave) {
-		Set<Long> seen = new HashSet<>();
 		for (ServerPlayer player : level.players()) {
 			int px = player.getBlockX();
 			int pz = player.getBlockZ();
 			// Each wave sits higher than the last, then the cycle restarts: the edge reads as a wall of light pulsing upward.
 			double y = player.getY() - 3 + (wave % 5) * 3.0;
+			List<long[]> cells = new ArrayList<>();
 			for (int x = Math.max(region.minX(), px - SPARKLE_RANGE); x <= Math.min(region.maxX(), px + SPARKLE_RANGE); x++) {
 				for (int z : new int[] {region.minZ(), region.maxZ()}) {
-					if (Math.abs(z - pz) <= SPARKLE_RANGE && seen.size() < MAX_SPARKLES && seen.add(((long)x << 32) ^ (z & 0xFFFFFFFFL))) {
-						column(level, x, y, z, wave);
+					if (Math.abs(z - pz) <= SPARKLE_RANGE) {
+						cells.add(new long[] {x, z});
 					}
 				}
 			}
 			for (int z = Math.max(region.minZ(), pz - SPARKLE_RANGE); z <= Math.min(region.maxZ(), pz + SPARKLE_RANGE); z++) {
 				for (int x : new int[] {region.minX(), region.maxX()}) {
-					if (Math.abs(x - px) <= SPARKLE_RANGE && seen.size() < MAX_SPARKLES && seen.add(((long)x << 32) ^ (z & 0xFFFFFFFFL))) {
-						column(level, x, y, z, wave);
+					if (Math.abs(x - px) <= SPARKLE_RANGE) {
+						cells.add(new long[] {x, z});
 					}
 				}
+			}
+			// Shift the sample each wave so the gaps move and the curtain still looks continuous.
+			int step = Math.max(1, Math.ceilDiv(cells.size(), MAX_SPARKLES));
+			for (int i = wave % step; i < cells.size(); i += step) {
+				column(level, (int)cells.get(i)[0], y, (int)cells.get(i)[1], wave);
 			}
 		}
 	}

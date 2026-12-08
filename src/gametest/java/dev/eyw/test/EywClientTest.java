@@ -67,6 +67,21 @@ public class EywClientTest implements FabricClientGameTest {
 				throw new AssertionError("after growing to 151: +70/+70=" + columns[0] + " -70/-70=" + columns[1] + " (both should have terrain), +80/0=" + columns[2] + " (should be void)");
 			}
 
+			// The server having the terrain is not enough: whole-chunk sends must also have reached the client.
+			int seenByClient = context.computeOnClient(client -> {
+				int count = 0;
+				BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+				for (int cy = client.level.getMinY(); cy <= client.level.getMaxY(); cy++) {
+					if (!client.level.getBlockState(pos.set(x + 60, cy, z + 60)).isAir()) {
+						count++;
+					}
+				}
+				return count;
+			});
+			if (seenByClient == 0) {
+				throw new AssertionError("the client sees no terrain at +60/+60 after growing to 151");
+			}
+
 			double[] border = server.computeOnServer(s -> new double[] {
 				s.overworld().getWorldBorder().getLerpTarget(), s.overworld().getWorldBorder().getCenterX(), s.overworld().getWorldBorder().getCenterZ()
 			});

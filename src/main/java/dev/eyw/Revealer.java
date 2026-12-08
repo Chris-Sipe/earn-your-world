@@ -1,5 +1,10 @@
 package dev.eyw;
 
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.server.level.ServerPlayer;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -31,7 +36,19 @@ public final class Revealer {
 	// Tell clients, but do not run neighbour updates or placement logic: revealed terrain should sit exactly as generated.
 	private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
 
+	/**
+	 * When at least this many columns of a chunk open at once, clients get the finished chunk in one packet instead of
+	 * one update per block. A client applies and lights block updates one at a time, which stutters badly when a whole
+	 * ring of chunks appears; a chunk packet is what normal chunk loading uses.
+	 */
+	private static final int BULK_COLUMNS = 48;
+	/** Ticks between filling a chunk and sending it, so the light engine has usually caught up. Late light follows by itself. */
+	private static final int RESEND_DELAY = 3;
+	private static final int QUIET_FLAGS = PLACE_FLAGS & ~Block.UPDATE_CLIENTS;
+
 	private static final class LevelQueue {
+		/** Chunks filled quietly, waiting to be sent whole: packed position to the tick they are due. */
+		final Long2IntOpenHashMap resend = new Long2IntOpenHashMap();
 		final LongOpenHashSet loaded = new LongOpenHashSet();
 		final LongArrayList work = new LongArrayList();
 		int workIndex;
@@ -79,6 +96,7 @@ public final class Revealer {
 			rebuildWork(level, queue, snapshot, region);
 		}
 
+		sendDue(level, queue);
 		long deadline = System.nanoTime() + EywConfig.get().revealMillisPerTick * 1_000_000L;
 		while (queue.workIndex < queue.work.size()) {
 			long packed = queue.work.getLong(queue.workIndex++);
@@ -88,6 +106,33 @@ public final class Revealer {
 			}
 			if (System.nanoTime() >= deadline) {
 				break;
+			}
+		}
+	}
+
+	private static void sendDue(final ServerLevel level, final LevelQueue queue) {
+		if (queue.resend.isEmpty()) {
+			return;
+		}
+		int now = level.getServer().getTickCount();
+		for (ObjectIterator<Long2IntMap.Entry> it = queue.resend.long2IntEntrySet().fastIterator(); it.hasNext();) {
+			Long2IntMap.Entry entry = it.next();
+			if (entry.getIntValue() > now) {
+				continue;
+			}
+			// Read the key first: a fast iterator reuses its entry, and removal invalidates it.
+			long packed = entry.getLongKey();
+			it.remove();
+			LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(packed), ChunkPos.getZ(packed));
+			if (chunk == null) {
+				continue;
+			}
+			List<ServerPlayer> watching = level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false);
+			if (!watching.isEmpty()) {
+				ClientboundLevelChunkWithLightPacket packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
+				for (ServerPlayer player : watching) {
+					player.connection.send(packet);
+				}
 			}
 		}
 	}
@@ -155,12 +200,21 @@ public final class Revealer {
 		int baseX = chunkPos.getMinBlockX();
 		int baseZ = chunkPos.getMinBlockZ();
 		boolean[] opening = new boolean[256];
-		boolean any = false;
+		int openCount = 0;
 		for (int z = 0; z < 16; z++) {
 			for (int x = 0; x < 16; x++) {
 				boolean open = region.contains(baseX + x, baseZ + z) && !previous.contains(baseX + x, baseZ + z);
 				opening[z << 4 | x] = open;
-				any |= open;
+				openCount += open ? 1 : 0;
+			}
+		}
+		boolean any = openCount > 0;
+		boolean bulk = openCount >= BULK_COLUMNS;
+		int flags = bulk ? QUIET_FLAGS : PLACE_FLAGS;
+		if (bulk) {
+			LevelQueue levelQueue = QUEUES.get(level.dimension());
+			if (levelQueue != null) {
+				levelQueue.resend.put(chunkPos.pack(), level.getServer().getTickCount() + RESEND_DELAY);
 			}
 		}
 
@@ -181,7 +235,7 @@ public final class Revealer {
 							pos.set(baseX + x, baseY + y, baseZ + z);
 							// Never overwrite something a player built out into the void.
 							if (level.getBlockState(pos).isAir()) {
-								level.setBlock(pos, state, PLACE_FLAGS);
+								level.setBlock(pos, state, flags);
 							}
 						}
 					}
