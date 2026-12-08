@@ -26,6 +26,11 @@ and an open repo is a large part of why people trust a new mod.
 | CurseForge | Mod project, same name | [curseforge.md](curseforge.md) |
 | Planet Minecraft | Data pack submission for the lite version | [lite-datapack.md](lite-datapack.md) |
 
+The two Modrinth projects do not need pasting: create a personal access token (Modrinth > Settings > PATs, scopes
+"Create projects" and "Write projects"), then run `$env:MODRINTH_TOKEN = "<token>"; python scripts/create_listing.py`.
+It makes both as private drafts with icon, description and gallery, and prints the ids for step 4. Nothing is
+visible to anyone until you press "Submit for review" on each project page.
+
 Icon: `docs/icon-512.png`. Gallery: the four images in `docs/screenshots/` and `docs/growth.gif`.
 New Modrinth and CurseForge projects go through a manual review before they are visible. Allow a few days.
 
@@ -61,5 +66,4 @@ Drafts are in [outreach.md](outreach.md). Suggested order, one a day rather than
 ## Still worth doing before a big push
 
 - A full survival run to the End, to catch anything the tests do not.
-- An optional barrier at the edge so new players do not fall off in the first minute.
 - A NeoForge build, for the players and modpacks that are not on Fabric.
