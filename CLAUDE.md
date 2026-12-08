@@ -11,6 +11,7 @@ Fabric mod, Minecraft 26.3, Java 25, Mojang names (the game is unobfuscated sinc
 | Screenshot test (opens a real client window) | `./gradlew runClientGameTest` |
 | Dedicated server with real world generation | `./gradlew runServer` (world in `run/`, port 25599) |
 | Client for manual play | `./gradlew runClient` |
+| Put the current code into the owner's Modrinth instance | `python scripts/deploy.py` (do this after every change they will test; they then only press Play) |
 | Decompile Minecraft for reading | `./gradlew genSources` |
 | Package jar, Modrinth pack and lite datapack into `dist/` | `python scripts/make_dist.py` (after a build) |
 | Regenerate the lite datapack for a new game version | `python scripts/make_datapack.py <minecraft jar>` |

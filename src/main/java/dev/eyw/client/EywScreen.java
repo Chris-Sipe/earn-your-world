@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -33,6 +34,8 @@ public class EywScreen extends Screen {
 	}
 
 	private static final int ROW_HEIGHT = 30;
+	/** Which build this is, so a tester can tell a fresh jar from a stale one. */
+	private static final String BUILD = FabricLoader.getInstance().getModContainer("eyw").map(mod -> "build " + mod.getMetadata().getVersion().getFriendlyString()).orElse("");
 	private static final int LIST_TOP = 62;
 	private static final int RED = 0xFFFF6B6B;
 	private static final int YELLOW = 0xFFFFD83D;
@@ -208,6 +211,7 @@ public class EywScreen extends Screen {
 		this.layOut();
 		this.clampScroll();
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, EywHud.WHITE);
+		graphics.text(this.font, BUILD, this.width - this.font.width(BUILD) - 4, this.height - 12, 0xFF808080, false);
 		Payloads.Status status = ClientState.status;
 		if (status != null) {
 			long possible = ClientState.rows.stream().filter(row -> this.group(row) <= 1).count();
