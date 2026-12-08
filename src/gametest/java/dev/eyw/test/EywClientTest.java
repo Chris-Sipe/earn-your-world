@@ -67,12 +67,43 @@ public class EywClientTest implements FabricClientGameTest {
 				throw new AssertionError("after growing to 151: +70/+70=" + columns[0] + " -70/-70=" + columns[1] + " (both should have terrain), +80/0=" + columns[2] + " (should be void)");
 			}
 
+			double[] border = server.computeOnServer(s -> new double[] {
+				s.overworld().getWorldBorder().getLerpTarget(), s.overworld().getWorldBorder().getCenterX(), s.overworld().getWorldBorder().getCenterZ()
+			});
+			if (border[0] != 151 || border[1] != x + 0.5 || border[2] != z + 0.5) {
+				throw new AssertionError("the world border should sit on the 151-wide square around " + x + "," + z + " but is " + border[0] + " wide around " + border[1] + "," + border[2]);
+			}
+
 			server.runCommand("execute in minecraft:the_nether run tp @a " + (Math.floorDiv(x, 8) + 20) + " 80 " + (Math.floorDiv(z, 8) + 20)
 				+ " facing " + Math.floorDiv(x, 8) + " 60 " + Math.floorDiv(z, 8));
 			context.waitTicks(60);
 			world.getConnection().waitForChunksRender();
 			context.waitTicks(100);
 			shot(context, "05-nether-side-151-from-inside");
+
+			// The interface: banner for a step, banner for a finished advancement, the list, the pause menu button.
+			context.runOnClient(client -> client.gui.hud.toggle());
+			server.runCommand("execute in minecraft:overworld run tp @a " + (x + 30) + " " + (y + 40) + " " + (z + 30) + " facing " + x + " " + y + " " + z);
+			context.waitTicks(40);
+			world.getConnection().waitForChunksRender();
+			server.runCommand("advancement grant @a only minecraft:husbandry/balanced_diet apple");
+			server.runCommand("advancement grant @a only minecraft:husbandry/balanced_diet bread");
+			context.waitTicks(30);
+			shot(context, "06-banner-step");
+			context.waitTicks(80);
+			server.runCommand("advancement grant @a only minecraft:story/enter_the_nether");
+			context.waitTicks(30);
+			shot(context, "07-banner-complete");
+			server.runCommand("advancement grant @a only minecraft:adventure/adventuring_time minecraft:plains");
+			server.runCommand("advancement grant @a only minecraft:story/mine_stone");
+			context.waitTicks(20);
+			context.runOnClient(client -> client.gui.setScreen(new dev.eyw.client.EywScreen(null)));
+			context.waitTicks(30);
+			shot(context, "08-list");
+			context.runOnClient(client -> client.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
+			context.waitTicks(10);
+			shot(context, "09-pause-menu");
+			context.runOnClient(client -> client.gui.setScreen(null));
 		}
 	}
 

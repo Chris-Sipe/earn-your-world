@@ -1,0 +1,182 @@
+package dev.eyw.client;
+
+import dev.eyw.EywConfig;
+import dev.eyw.net.Payloads;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/** The banner at the top centre of the screen and the world-size readout in the corner. */
+public final class EywHud {
+	public static final int TASK_COLOR = 0xFF55FF55;
+	public static final int GOAL_COLOR = 0xFF55FFFF;
+	public static final int CHALLENGE_COLOR = 0xFFFF7BFF;
+	public static final int GREEN = 0xFF6BE36B;
+	public static final int GRAY = 0xFFA8A8A8;
+	public static final int WHITE = 0xFFFFFFFF;
+	public static final int PANEL = 0xE6101014;
+	public static final int BAR_BACK = 0xFF2C2C34;
+
+	private static final int MIN_WIDTH = 150;
+	private static final int MAX_WIDTH = 260;
+	private static final int PILL_HEIGHT = 20;
+	private static final int PILL_EDGE = 0xFF10131C;
+	private static final int PILL_BLUE = 0xFF1C6EA4;
+	private static final int PILL_BLUE_LIGHT = 0xFF3A8CC2;
+	private static final int PILL_GOLD = 0xFFC9961A;
+	private static final int PILL_GOLD_LIGHT = 0xFFE6B740;
+	private static final int TOP = 10;
+	private static final long SLIDE_MS = 220;
+	private static final long HOLD_COMPLETE_MS = 4500;
+	private static final long HOLD_STEP_MS = 2600;
+	private static final long HOLD_BUSY_MS = 1100;
+	private static final long BAR_FILL_MS = 600;
+	private static final ItemStack GRASS = new ItemStack(Items.GRASS_BLOCK);
+
+	public static int frameColor(final int frame) {
+		return frame == Payloads.FRAME_CHALLENGE ? CHALLENGE_COLOR : frame == Payloads.FRAME_GOAL ? GOAL_COLOR : TASK_COLOR;
+	}
+
+	public static void extract(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (!ClientState.active() || minecraft.gui.hud.isHidden()) {
+			// Nothing waits for the HUD to come back: a banner about something long past would only confuse.
+			ClientState.banners.clear();
+			return;
+		}
+		EywConfig config = EywConfig.get();
+		if (config.showReadout && !minecraft.getDebugOverlay().showDebugScreen()) {
+			readout(graphics, minecraft.font);
+		}
+		if (config.showBanner) {
+			banner(graphics, minecraft);
+		}
+	}
+
+	private static void readout(final GuiGraphicsExtractor graphics, final Font font) {
+		Payloads.Status status = ClientState.status;
+		String size = status.side() + " × " + status.side();
+		String earned = status.earned() + " / " + status.total();
+		int width = 24 + Math.max(font.width(size), font.width(earned)) + 6;
+		graphics.fill(2, 2, 2 + width, 28, 0x90000000);
+		graphics.fakeItem(GRASS, 6, 7);
+		graphics.text(font, size, 26, 6, WHITE, true);
+		graphics.text(font, earned, 26, 16, GRAY, true);
+	}
+
+	private static void banner(final GuiGraphicsExtractor graphics, final Minecraft minecraft) {
+		ClientState.Shown shown = ClientState.banners.peekFirst();
+		if (shown == null) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (shown.startMs == 0) {
+			shown.startMs = now;
+		}
+		Payloads.Banner banner = shown.banner;
+		long hold = ClientState.banners.size() > 2 ? HOLD_BUSY_MS : banner.complete() ? HOLD_COMPLETE_MS : HOLD_STEP_MS;
+		long age = now - shown.startMs;
+		if (age > SLIDE_MS + hold + SLIDE_MS) {
+			ClientState.banners.pollFirst();
+			return;
+		}
+		if (!shown.soundPlayed) {
+			shown.soundPlayed = true;
+			if (banner.complete()) {
+				boolean challenge = banner.frame() == Payloads.FRAME_CHALLENGE;
+				minecraft.getSoundManager().play(SimpleSoundInstance.forUI(challenge ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.UI_TOAST_IN, 1.0F, 1.0F));
+			} else {
+				minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6F + 0.8F * banner.done() / Math.max(1, banner.total()), 0.35F));
+			}
+		}
+
+		float visible = age < SLIDE_MS ? age / (float)SLIDE_MS : age > SLIDE_MS + hold ? 1 - (age - SLIDE_MS - hold) / (float)SLIDE_MS : 1;
+		// Ease out, so it settles rather than stops.
+		visible = 1 - (1 - visible) * (1 - visible);
+		Font font = minecraft.font;
+		String count = banner.complete() ? "" : banner.done() + "/" + banner.total();
+		int countWidth = font.width(count);
+		String title = fit(font, banner.title().getString(), MAX_WIDTH - 40 - (countWidth == 0 ? 0 : countWidth + 12) - 8);
+		int width = Math.max(MIN_WIDTH, 40 + font.width(title) + (countWidth == 0 ? 0 : countWidth + 12) + 8);
+		int fullHeight = banner.complete() ? PILL_HEIGHT + 30 : PILL_HEIGHT;
+		int x = (graphics.guiWidth() - width) / 2;
+		int y = Math.round(TOP - (1 - visible) * (fullHeight + TOP + 6));
+
+		float target = banner.complete() ? 1 : banner.total() > 0 ? banner.done() / (float)banner.total() : 0;
+		float t = Math.min(1, Math.max(0, (age - SLIDE_MS) / (float)BAR_FILL_MS));
+		float fraction = banner.complete() ? t : shown.fromFraction + (target - shown.fromFraction) * t;
+		pill(graphics, x, y, width, PILL_HEIGHT, fraction);
+
+		// The advancement frame stands a little taller than the bar, as on the advancement screen.
+		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, frameSprite(banner.frame(), banner.complete()), x + 6, y - 3, 26, 26);
+		graphics.fakeItem(banner.icon().create(), x + 11, y + 2);
+		graphics.text(font, title, x + 38, y + 6, WHITE, true);
+		if (countWidth > 0) {
+			graphics.text(font, count, x + width - 8 - countWidth, y + 6, WHITE, true);
+		}
+
+		if (banner.complete()) {
+			int color = frameColor(banner.frame());
+			String gain = banner.blocks() > 0 ? "+" + banner.blocks() + (banner.blocks() == 1 ? " block" : " blocks") : "Already counted";
+			Payloads.Status status = ClientState.status;
+			String total = "Total " + status.side() + " × " + status.side();
+			int centerX = graphics.guiWidth() / 2;
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(centerX, y + PILL_HEIGHT + 5);
+			graphics.pose().scale(1.5F, 1.5F);
+			graphics.text(font, gain, -font.width(gain) / 2, 0, color, true);
+			graphics.pose().popMatrix();
+			graphics.text(font, total, centerX - font.width(total) / 2, y + PILL_HEIGHT + 20, WHITE, true);
+		}
+	}
+
+	/** A rounded bar whose background fills with gold from the left. */
+	private static void pill(final GuiGraphicsExtractor graphics, final int x, final int y, final int width, final int height, final float fraction) {
+		rounded(graphics, x, y, width, height, PILL_EDGE);
+		rounded(graphics, x + 1, y + 1, width - 2, height - 2, PILL_BLUE);
+		graphics.fill(x + 2, y + 1, x + width - 2, y + 2, PILL_BLUE_LIGHT);
+		int filled = Math.round((width - 2) * Math.min(1, Math.max(0, fraction)));
+		if (filled > 0) {
+			graphics.enableScissor(x + 1, y + 1, x + 1 + filled, y + height - 1);
+			rounded(graphics, x + 1, y + 1, width - 2, height - 2, PILL_GOLD);
+			graphics.fill(x + 2, y + 1, x + width - 2, y + 2, PILL_GOLD_LIGHT);
+			graphics.disableScissor();
+		}
+	}
+
+	private static void rounded(final GuiGraphicsExtractor graphics, final int x, final int y, final int width, final int height, final int color) {
+		graphics.fill(x + 1, y, x + width - 1, y + height, color);
+		graphics.fill(x, y + 1, x + 1, y + height - 1, color);
+		graphics.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
+	}
+
+	public static Identifier frameSprite(final int frame, final boolean obtained) {
+		String kind = frame == Payloads.FRAME_CHALLENGE ? "challenge" : frame == Payloads.FRAME_GOAL ? "goal" : "task";
+		return Identifier.withDefaultNamespace("advancements/" + kind + "_frame_" + (obtained ? "obtained" : "unobtained"));
+	}
+
+	public static void bar(final GuiGraphicsExtractor graphics, final int x, final int y, final int width, final int height, final float fraction, final int color) {
+		graphics.fill(x, y, x + width, y + height, BAR_BACK);
+		int filled = Math.round(width * Math.min(1, Math.max(0, fraction)));
+		if (filled > 0) {
+			graphics.fill(x, y, x + filled, y + height, color);
+		}
+	}
+
+	public static String fit(final Font font, final String text, final int width) {
+		if (font.width(text) <= width) {
+			return text;
+		}
+		return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))) + "…";
+	}
+
+	private EywHud() {
+	}
+}

@@ -1,0 +1,351 @@
+package dev.eyw.client;
+
+import dev.eyw.net.Payloads;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import org.jspecify.annotations.Nullable;
+
+/** Every advancement: what it is worth, how far along it is, what is missing, and whether this world can reach it. */
+public class EywScreen extends Screen {
+	private enum Filter {
+		ALL("All"), REMAINING("Remaining"), NOW("Possible"), DONE("Done");
+
+		final String label;
+
+		Filter(final String label) {
+			this.label = label;
+		}
+	}
+
+	private static final int ROW_HEIGHT = 30;
+	private static final int LIST_TOP = 62;
+	private static final int RED = 0xFFFF6B6B;
+	private static final int YELLOW = 0xFFFFD83D;
+
+	private final @Nullable Screen parent;
+	private Filter filter = Filter.REMAINING;
+	private String search = "";
+	private double scroll;
+	private final Set<Identifier> expanded = new HashSet<>();
+	private List<Payloads.Row> visible = List.of();
+	private int laidOutVersion = -1;
+	private int requestTicks;
+	private final List<Button> filterButtons = new ArrayList<>();
+
+	public EywScreen(final @Nullable Screen parent) {
+		super(Component.translatable("eyw.screen.title"));
+		this.parent = parent;
+	}
+
+	@Override
+	protected void init() {
+		ClientPlayNetworking.send(new Payloads.RequestRows());
+		int left = this.left();
+		int width = this.contentWidth();
+		EditBox box = new EditBox(this.font, left, 38, Math.min(130, width / 3), 18, Component.literal("Search"));
+		box.setHint(Component.literal("Search…"));
+		box.setValue(this.search);
+		box.setResponder(value -> {
+			this.search = value.toLowerCase(Locale.ROOT);
+			this.scroll = 0;
+			this.laidOutVersion = -1;
+		});
+		this.addRenderableWidget(box);
+
+		this.filterButtons.clear();
+		int buttonsLeft = left + box.getWidth() + 6;
+		int buttonWidth = (width - box.getWidth() - 6 - 3 * 2) / 4;
+		for (Filter f : Filter.values()) {
+			Button button = Button.builder(Component.literal(f.label), b -> {
+				this.filter = f;
+				this.scroll = 0;
+				this.laidOutVersion = -1;
+				this.updateFilterButtons();
+			}).bounds(buttonsLeft + f.ordinal() * (buttonWidth + 2), 37, buttonWidth, 20).build();
+			this.filterButtons.add(button);
+			this.addRenderableWidget(button);
+		}
+		this.updateFilterButtons();
+		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> this.onClose()).bounds(this.width / 2 - 75, this.height - 26, 150, 20).build());
+	}
+
+	private void updateFilterButtons() {
+		for (int i = 0; i < this.filterButtons.size(); i++) {
+			this.filterButtons.get(i).active = Filter.values()[i] != this.filter;
+		}
+	}
+
+	@Override
+	public void tick() {
+		// Progress can change while the list is open, for example when an advancement is earned by someone else.
+		if (++this.requestTicks >= 40) {
+			this.requestTicks = 0;
+			ClientPlayNetworking.send(new Payloads.RequestRows());
+		}
+	}
+
+	@Override
+	public void onClose() {
+		this.minecraft.gui.setScreen(this.parent);
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		// A paused singleplayer server would never answer the request for the list.
+		return false;
+	}
+
+	private int contentWidth() {
+		return Math.min(this.width - 24, 440);
+	}
+
+	private int left() {
+		return (this.width - this.contentWidth()) / 2;
+	}
+
+	private int listBottom() {
+		return this.height - 32;
+	}
+
+	private int side() {
+		return ClientState.status == null ? 0 : ClientState.status.side();
+	}
+
+	/** 0 in progress, 1 possible now, 2 needs a bigger world, 3 out of reach, 4 done. */
+	private int group(final Payloads.Row row) {
+		if (row.done()) {
+			return 4;
+		}
+		if (!row.reachable()) {
+			return 3;
+		}
+		if (row.needSide() > this.side()) {
+			return 2;
+		}
+		return row.stepsDone() > 0 ? 0 : 1;
+	}
+
+	private void layOut() {
+		if (this.laidOutVersion == ClientState.rowsVersion) {
+			return;
+		}
+		this.laidOutVersion = ClientState.rowsVersion;
+		List<Payloads.Row> out = new ArrayList<>();
+		for (Payloads.Row row : ClientState.rows) {
+			int group = this.group(row);
+			boolean keep = switch (this.filter) {
+				case ALL -> true;
+				case REMAINING -> group != 4;
+				case NOW -> group <= 1;
+				case DONE -> group == 4;
+			};
+			if (keep && (this.search.isEmpty() || row.title().getString().toLowerCase(Locale.ROOT).contains(this.search)
+				|| row.description().getString().toLowerCase(Locale.ROOT).contains(this.search))) {
+				out.add(row);
+			}
+		}
+		out.sort(
+			Comparator.comparingInt(this::group)
+				.thenComparingInt(row -> this.group(row) == 2 ? row.needSide() : 0)
+				.thenComparing(row -> row.title().getString())
+		);
+		this.visible = out;
+	}
+
+	private List<FormattedCharSequence> details(final Payloads.Row row) {
+		int width = this.contentWidth() - 40;
+		List<FormattedCharSequence> lines = new ArrayList<>(this.font.split(row.description(), width));
+		if (!row.done() && !row.missing().isEmpty() && row.stepsTotal() > 1) {
+			StringBuilder missing = new StringBuilder("Still needed: ");
+			for (int i = 0; i < row.missing().size(); i++) {
+				missing.append(i == 0 ? "" : ", ").append(pretty(row.missing().get(i)));
+			}
+			lines.addAll(this.font.split(Component.literal(missing.toString()).withColor(YELLOW), width));
+		}
+		if (!row.done() && !row.why().isEmpty()) {
+			lines.addAll(this.font.split(Component.literal("Depends on: " + row.why()).withColor(EywHud.GRAY), width));
+		}
+		if (!row.checked()) {
+			lines.addAll(this.font.split(Component.literal("Not covered by the feasibility check.").withColor(EywHud.GRAY), width));
+		}
+		return lines;
+	}
+
+	private int heightOf(final Payloads.Row row) {
+		return this.expanded.contains(row.id()) ? ROW_HEIGHT + this.details(row).size() * 10 + 6 : ROW_HEIGHT;
+	}
+
+	private int totalHeight() {
+		int total = 0;
+		for (Payloads.Row row : this.visible) {
+			total += this.heightOf(row);
+		}
+		return total;
+	}
+
+	private void clampScroll() {
+		this.scroll = Math.max(0, Math.min(this.scroll, this.totalHeight() - (this.listBottom() - LIST_TOP)));
+	}
+
+	@Override
+	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+		super.extractRenderState(graphics, mouseX, mouseY, a);
+		this.layOut();
+		this.clampScroll();
+		graphics.centeredText(this.font, this.title, this.width / 2, 8, EywHud.WHITE);
+		Payloads.Status status = ClientState.status;
+		if (status != null) {
+			long possible = ClientState.rows.stream().filter(row -> this.group(row) <= 1).count();
+			String summary = "World " + status.side() + " × " + status.side() + "   ·   " + status.earned() + " of " + status.total() + " earned"
+				+ (ClientState.rows.isEmpty() ? "" : "   ·   " + possible + " possible now");
+			graphics.centeredText(this.font, summary, this.width / 2, 22, 0xFFE0E0E0);
+		}
+
+		int left = this.left();
+		int width = this.contentWidth();
+		int bottom = this.listBottom();
+		if (ClientState.rows.isEmpty()) {
+			graphics.centeredText(this.font, "Loading…", this.width / 2, LIST_TOP + 20, EywHud.GRAY);
+			return;
+		}
+		if (this.visible.isEmpty()) {
+			graphics.centeredText(this.font, "Nothing matches.", this.width / 2, LIST_TOP + 20, EywHud.GRAY);
+			return;
+		}
+
+		graphics.enableScissor(left, LIST_TOP, left + width, bottom);
+		int y = LIST_TOP - (int)this.scroll;
+		int index = 0;
+		for (Payloads.Row row : this.visible) {
+			int height = this.heightOf(row);
+			if (y + height > LIST_TOP && y < bottom) {
+				boolean hovered = mouseX >= left && mouseX < left + width && mouseY >= Math.max(y, LIST_TOP) && mouseY < Math.min(y + height, bottom);
+				graphics.fill(left, y, left + width - 6, y + height - 1, hovered ? 0x50FFFFFF : index % 2 == 0 ? 0x60000000 : 0x40000000);
+				this.row(graphics, row, left, y, width - 6);
+			}
+			y += height;
+			index++;
+		}
+		graphics.disableScissor();
+
+		int total = this.totalHeight();
+		int view = bottom - LIST_TOP;
+		if (total > view) {
+			int barHeight = Math.max(16, view * view / total);
+			int barY = LIST_TOP + (int)((view - barHeight) * this.scroll / (total - view));
+			graphics.fill(left + width - 4, LIST_TOP, left + width, bottom, 0x60000000);
+			graphics.fill(left + width - 4, barY, left + width, barY + barHeight, 0xFFB0B0B0);
+		}
+	}
+
+	private void row(final GuiGraphicsExtractor graphics, final Payloads.Row row, final int left, final int y, final int width) {
+		int group = this.group(row);
+		int frameColor = EywHud.frameColor(row.frame());
+		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EywHud.frameSprite(row.frame(), row.done()), left + 2, y + 2, 26, 26);
+		graphics.fakeItem(row.icon().create(), left + 7, y + 7);
+
+		String worth = "+" + row.blocks();
+		int worthWidth = this.font.width(worth);
+		int right = left + width - 6;
+		graphics.text(this.font, worth, right - worthWidth, y + 5, row.done() ? EywHud.GRAY : frameColor, true);
+		int textX = left + 34;
+		graphics.text(this.font, EywHud.fit(this.font, row.title().getString(), right - worthWidth - 8 - textX), textX, y + 5, group == 3 ? EywHud.GRAY : group == 4 ? EywHud.GREEN : EywHud.WHITE, true);
+
+		String state;
+		int stateColor;
+		switch (group) {
+			case 4 -> {
+				state = "Done";
+				stateColor = EywHud.GREEN;
+			}
+			case 3 -> {
+				state = "Out of reach in this world";
+				stateColor = RED;
+			}
+			case 2 -> {
+				state = "Needs a world " + row.needSide() + " wide";
+				stateColor = YELLOW;
+			}
+			default -> {
+				state = row.checked() ? "Possible now" : "Not checked";
+				stateColor = row.checked() ? EywHud.GOAL_COLOR : EywHud.GRAY;
+			}
+		}
+		graphics.text(this.font, state, textX, y + 17, stateColor, false);
+		if (row.stepsTotal() > 1 && !row.done()) {
+			String steps = row.stepsDone() + "/" + row.stepsTotal();
+			int stepsWidth = this.font.width(steps);
+			graphics.text(this.font, steps, right - stepsWidth, y + 17, EywHud.WHITE, false);
+			int barLeft = textX + this.font.width(state) + 8;
+			int barRight = right - stepsWidth - 6;
+			if (barRight - barLeft > 20) {
+				EywHud.bar(graphics, Math.max(barLeft, barRight - 120), y + 19, Math.min(120, barRight - barLeft), 4, row.stepsDone() / (float)row.stepsTotal(), 0xFFC9961A);
+			}
+		}
+
+		if (this.expanded.contains(row.id())) {
+			int lineY = y + ROW_HEIGHT + 1;
+			for (FormattedCharSequence line : this.details(row)) {
+				graphics.text(this.font, line, textX, lineY, 0xFFD8D8D8, false);
+				lineY += 10;
+			}
+		}
+	}
+
+	@Override
+	public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+		if (super.mouseClicked(event, doubleClick)) {
+			return true;
+		}
+		int left = this.left();
+		if (event.x() < left || event.x() >= left + this.contentWidth() - 6 || event.y() < LIST_TOP || event.y() >= this.listBottom()) {
+			return false;
+		}
+		int y = LIST_TOP - (int)this.scroll;
+		for (Payloads.Row row : this.visible) {
+			int height = this.heightOf(row);
+			if (event.y() >= y && event.y() < y + height) {
+				if (!this.expanded.remove(row.id())) {
+					this.expanded.add(row.id());
+				}
+				return true;
+			}
+			y += height;
+		}
+		return false;
+	}
+
+	@Override
+	public boolean mouseScrolled(final double x, final double y, final double scrollX, final double scrollY) {
+		this.scroll -= scrollY * 24;
+		this.clampScroll();
+		return true;
+	}
+
+	/** "minecraft:snowy_plains" becomes "Snowy Plains". */
+	private static String pretty(final String criterion) {
+		String name = criterion.substring(criterion.indexOf(':') + 1).replace('_', ' ').replace('/', ' ');
+		StringBuilder out = new StringBuilder();
+		boolean start = true;
+		for (char c : name.toCharArray()) {
+			out.append(start ? Character.toUpperCase(c) : c);
+			start = c == ' ';
+		}
+		return out.toString();
+	}
+}

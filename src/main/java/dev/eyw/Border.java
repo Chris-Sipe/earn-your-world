@@ -1,0 +1,62 @@
+package dev.eyw;
+
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.border.WorldBorder;
+
+/**
+ * Keeps the vanilla world border on the edge of the unlocked square, so players cannot walk or build off it.
+ * Checked every tick rather than pushed on change: the game rule, the config and /worldborder can all move it.
+ */
+public final class Border {
+	private static final int GROW_TICKS = 40;
+
+	public static void tick(final MinecraftServer server) {
+		Runtime.Snapshot snapshot = Runtime.snapshot();
+		if (snapshot == null || Runtime.state(server) == null) {
+			return;
+		}
+		boolean enabled = EywConfig.get().worldBorder && server.overworld().getGameRules().get(EywRules.WORLD_BORDER);
+		apply(server, Level.OVERWORLD, snapshot, enabled);
+		apply(server, Level.NETHER, snapshot, enabled);
+	}
+
+	private static void apply(final MinecraftServer server, final ResourceKey<Level> dimension, final Runtime.Snapshot snapshot, final boolean enabled) {
+		ServerLevel level = server.getLevel(dimension);
+		Region region = Runtime.regionFor(dimension, snapshot);
+		if (level == null || region == null) {
+			return;
+		}
+		WorldBorder border = level.getWorldBorder();
+		if (!enabled) {
+			// Only undo a border this mod could have set: one sitting exactly on the square.
+			if (border.getLerpTarget() == region.side()) {
+				border.setSize(WorldBorder.MAX_SIZE);
+			}
+			return;
+		}
+		double centerX = (region.minX() + region.maxX() + 1) / 2.0;
+		double centerZ = (region.minZ() + region.maxZ() + 1) / 2.0;
+		if (border.getCenterX() != centerX || border.getCenterZ() != centerZ) {
+			border.setCenter(centerX, centerZ);
+		}
+		// The red tint that warns of a nearby border would cover the whole screen in a world a few blocks wide.
+		if (border.getWarningBlocks() != 0) {
+			border.setWarningBlocks(0);
+		}
+		double target = region.side();
+		if (border.getLerpTarget() != target) {
+			double current = border.getSize();
+			if (current < target && target - current <= 512) {
+				border.lerpSizeBetween(current, target, GROW_TICKS, level.getGameTime());
+			} else {
+				border.setSize(target);
+			}
+		}
+	}
+
+	private Border() {
+	}
+}

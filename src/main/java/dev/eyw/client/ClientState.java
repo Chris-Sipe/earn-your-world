@@ -1,0 +1,63 @@
+package dev.eyw.client;
+
+import dev.eyw.net.Payloads;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/** What the server last told this client. Client thread only. */
+public final class ClientState {
+	/** A banner on screen or waiting for its turn. */
+	public static final class Shown {
+		public Payloads.Banner banner;
+		/** When it started sliding in, or 0 while it waits. */
+		public long startMs;
+		/** The bar fills from here, so a step visibly moves it. */
+		public float fromFraction;
+		public boolean soundPlayed;
+
+		Shown(final Payloads.Banner banner) {
+			this.banner = banner;
+			this.fromFraction = banner.total() > 0 ? Math.max(0, banner.done() - 1) / (float)banner.total() : 0;
+		}
+	}
+
+	private static final int MAX_QUEUE = 6;
+
+	public static Payloads.@Nullable Status status;
+	public static List<Payloads.Row> rows = List.of();
+	/** Bumped whenever {@link #rows} is replaced, so the screen knows to lay itself out again. */
+	public static int rowsVersion;
+	public static final Deque<Shown> banners = new ArrayDeque<>();
+
+	public static boolean active() {
+		return status != null && status.active();
+	}
+
+	public static void push(final Payloads.Banner banner) {
+		// A burst of steps on the same advancement updates the banner already there instead of queueing one each.
+		for (Shown shown : banners) {
+			if (!shown.banner.complete() && !banner.complete() && shown.banner.title().equals(banner.title())) {
+				shown.banner = banner;
+				return;
+			}
+		}
+		// The finished banner replaces a waiting step banner for the same advancement.
+		banners.removeIf(shown -> shown.startMs == 0 && !shown.banner.complete() && banner.complete() && shown.banner.title().equals(banner.title()));
+		while (banners.size() >= MAX_QUEUE) {
+			banners.removeLast();
+		}
+		banners.addLast(new Shown(banner));
+	}
+
+	public static void clear() {
+		status = null;
+		rows = List.of();
+		rowsVersion++;
+		banners.clear();
+	}
+
+	private ClientState() {
+	}
+}

@@ -1,5 +1,6 @@
 package dev.eyw;
 
+import dev.eyw.net.Sync;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -19,6 +20,7 @@ public class EarnYourWorld implements ModInitializer {
 		EywConfig.load();
 		ChunkStash.init();
 		EywRules.init();
+		Sync.init();
 
 		// The overworld is created before any chunk is generated, so the saved area is known in time.
 		ServerLevelEvents.LOAD.register((server, level) -> {
@@ -29,10 +31,12 @@ public class EarnYourWorld implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			Runtime.clear();
 			Revealer.clear();
+			Sync.clear();
 		});
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> Revealer.onChunkLoad(level, chunk));
 		ServerChunkEvents.CHUNK_UNLOAD.register(Revealer::onChunkUnload);
 		ServerTickEvents.END_LEVEL_TICK.register(Revealer::tick);
+		ServerTickEvents.END_SERVER_TICK.register(Border::tick);
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> EywCommand.register(dispatcher));
 	}
 }

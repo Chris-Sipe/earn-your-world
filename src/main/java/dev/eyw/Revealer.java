@@ -20,6 +20,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -197,7 +198,10 @@ public final class Revealer {
 			}
 			BlockState state = level.getBlockState(bePos);
 			if (state.hasBlockEntity()) {
-				BlockEntity blockEntity = BlockEntity.loadStatic(bePos, state, tag, level.registryAccess());
+				// World generation marks block entities that carry no data yet with this id; they are created fresh.
+				BlockEntity blockEntity = "DUMMY".equals(tag.getStringOr("id", "")) && state.getBlock() instanceof EntityBlock entityBlock
+					? entityBlock.newBlockEntity(bePos, state)
+					: BlockEntity.loadStatic(bePos, state, tag, level.registryAccess());
 				if (blockEntity != null) {
 					chunk.setBlockEntity(blockEntity);
 				}

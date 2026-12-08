@@ -74,6 +74,10 @@ public final class EywState extends SavedData {
 		return this.awarded.size();
 	}
 
+	public boolean isAwarded(final Identifier id) {
+		return this.awarded.contains(id);
+	}
+
 	/** Returns false if this advancement was already counted for this world. */
 	public boolean markAwarded(final Identifier id) {
 		boolean added = this.awarded.add(id);

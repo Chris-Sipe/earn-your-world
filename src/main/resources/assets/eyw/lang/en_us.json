@@ -1,4 +1,9 @@
 {
 	"gamerule.eyw.easy_start": "Earn Your World: easy start",
-	"gamerule.eyw.easy_start.description": "On: wood within a few blocks of where you spawn. Off: wood is somewhere below you, maybe a long dig. Only used when the world is created."
+	"gamerule.eyw.easy_start.description": "On: wood within a few blocks of where you spawn. Off: wood is somewhere below you, maybe a long dig. Only used when the world is created.",
+	"gamerule.eyw.world_border": "Earn Your World: world border",
+	"gamerule.eyw.world_border.description": "On: a world border sits on the edge of the unlocked area, so you cannot fall or build off it. Off: the edge is open void.",
+	"key.eyw.open": "Open advancement list",
+	"key.category.eyw.main": "Earn Your World",
+	"eyw.screen.title": "Earn Your World"
 }

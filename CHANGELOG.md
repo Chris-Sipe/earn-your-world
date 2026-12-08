@@ -7,8 +7,11 @@ First release, for Minecraft Java 26.3 on Fabric.
 - The starting column always has wood you can reach. The "easy start" game rule keeps it within a few blocks.
 - The centre is placed where the run can reach the End, usually within a few hundred blocks of a stronghold.
 - `/eyw feasibility` reports which advancements the world can reach and what blocks the rest.
+- A banner at the top of the screen shows progress on multi-part advancements and what each finished one earned.
+- Press J for a list of every advancement: worth, progress, what is missing, and whether this world can reach it.
+- A world border follows the edge of the unlocked area; a chime plays on every expansion.
 - Works in the Overworld and the Nether. The End is unchanged.
 - Server-side: players can join a server running the mod without installing anything.
 - Earn Your World Lite: a datapack with the same scoring that grows the world border instead of revealing terrain.
 
-Known limits: there is no wall at the edge, so you can fall off. Leaving the Nether through a portal far from the centre can put you outside the revealed area.
+Known limits: leaving the Nether through a portal far from the centre can put you outside the revealed area.

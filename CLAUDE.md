@@ -46,6 +46,13 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
   advancement needs; each need becomes a minimum world side (blocks counted from stashed terrain, structures and biomes
   from the generator); a greedy pass then simulates the run. The `feasibilityTableMatchesTheGame` test fails if the table
   names an advancement, block, structure or biome the game does not have, so run it after a game update.
+- `Border` keeps the vanilla world border of each affected dimension on the unlocked square, checked every server tick.
+  `Effects` plays the growth chime and edge particles with vanilla packets.
+- `net/Sync` sends three payloads to clients that have the mod: `Status` (size and score), `Banner` (a step or a finished
+  advancement) and `Rows` (the whole list with feasibility, on request). Players without the mod get chat lines instead.
+- `client/` is the only client code: `EywHud` (banner and readout), `EywScreen` (the list, key J), `ClientState`. The client
+  mixin drops the vanilla advancement toast while the banner is on. Banner timing uses the wall clock, and the client game
+  test runs ticks faster than real time, so screenshots catch banners mid-animation; that is not a bug.
 - `Runtime` holds an immutable snapshot of centre and size for generation worker threads. Everything else is server-thread only.
 
 Side length is `startSize + 2 * points` (`growEachSide`, the default), or `startSize + points` with it off. `Region.of` centres odd sizes and extends even sizes one block towards negative X/Z,
@@ -70,6 +77,8 @@ so each size contains the previous one.
 - With easy start off the search still takes the nearest column with wood, which is usually a tree as well.
 - A full survival playthrough. Structure-dependent advancements (fortress, stronghold, monument, trial chambers, ancient city)
   have not been checked in play.
+- The banner, list and border have only been seen in the client game test's screenshots, not played with. A dedicated
+  server with a vanilla client has not been tried since the payloads and the second game rule were added.
 - Generation speed and memory have not been measured against vanilla.
 - The End is not affected.
 - The lite datapack was tested from the server console (setup, growth, Nether border). It has not been tested with a real

@@ -63,7 +63,9 @@ The choice is read once, when the world is created.
 - Progress is shared by everyone in the world. Each advancement counts once, no matter who earns it.
 - Recipe unlocks do not count.
 - The Nether uses the same square, centred on the matching Nether coordinates. The End is untouched.
-- There is no wall at the edge. You can fall off.
+- A world border sits on the edge and grows with the world, so you cannot fall or build off it. Turn the
+  "world border" game rule off for an open edge.
+- Every expansion plays a chime; if you are near the edge you also see it sparkle.
 - Blocks you place out in the void are kept when terrain is revealed around them.
 - Revealed water and lava stay still until something disturbs them.
 
@@ -91,6 +93,18 @@ The rules live in `eyw/requirements.json` inside the jar. Mob drops, trades, luc
 | `/eyw feasibility` | operators | Which advancements this world can reach, and what blocks the rest |
 | `/eyw feasibility detail` | operators | The same, plus every reachable advancement with the world size it needs |
 
+## On screen
+
+With the mod installed on your own game (it always is in singleplayer):
+
+- A banner at the top of the screen shows each step of a multi-part advancement as a bar filling up ("A Balanced Diet 16/40"),
+  and each finished advancement with the blocks it earned and the new world size. It replaces the vanilla toast.
+- A small readout in the corner shows the world size and how many advancements are earned.
+- Press **J**, or use the Earn Your World button on the pause menu, for the full list: every advancement, what it is worth,
+  how far along it is, what is still missing, and whether this world can reach it yet. Click a row for details.
+
+Players on a server who do not have the mod get chat messages instead.
+
 ## Settings
 
 `config/eyw.json` is created on first launch.
@@ -102,7 +116,11 @@ The rules live in `eyw/requirements.json` inside the jar. Mob drops, trades, luc
 | `taskBlocks`, `goalBlocks`, `challengeBlocks`, `hiddenBlocks` | `1`, `10`, `50`, `100` | Blocks per advancement tier |
 | `growEachSide` | `true` | Each block pushes every edge out by one. When false, the square only gets one block wider per block |
 | `affectNether` | `true` | When false, the Nether generates normally |
-| `announce` | `true` | Chat message on each expansion |
+| `announce` | `true` | Chat message on each expansion, for players without the mod |
+| `worldBorder` | `true` | World border on the edge of the unlocked area (the game rule must be on too) |
+| `growEffects` | `true` | Chime and edge sparkles on each expansion |
+| `showBanner` | `true` | Your game only: the banner at the top of the screen |
+| `showReadout` | `true` | Your game only: the world-size readout in the corner |
 | `revealMillisPerTick` | `8` | Time budget for revealing terrain each tick |
 | `feasibleStart` | `true` | Place the centre where the most advancements are reachable. When false, near the world origin |
 | `easyStart` | `true` | Set false for a start where the wood may be deep (see The start) |

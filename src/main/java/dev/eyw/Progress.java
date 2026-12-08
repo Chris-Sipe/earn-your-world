@@ -1,5 +1,6 @@
 package dev.eyw;
 
+import dev.eyw.net.Sync;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.DisplayInfo;
@@ -14,7 +15,12 @@ public final class Progress {
 		EywState state = Runtime.state(server);
 		// Advancements without display info are recipe unlocks and other bookkeeping, not achievements.
 		DisplayInfo display = holder.value().display().orElse(null);
-		if (state == null || display == null || !state.markAwarded(holder.id())) {
+		if (state == null || display == null) {
+			return;
+		}
+		if (!state.markAwarded(holder.id())) {
+			// Another player already earned this one for the world: no growth, but this player still gets a banner.
+			Sync.advancementDone(server, player, holder, display, 0, EywConfig.get().sideFor(state.points()));
 			return;
 		}
 
@@ -23,16 +29,20 @@ public final class Progress {
 		String tier = display.hidden() ? "hidden" : display.type().getSerializedName();
 
 		setPoints(server, state, state.points() + blocks);
+		int side = config.sideFor(state.points());
 		if (config.announce && blocks != 0) {
-			int side = config.sideFor(state.points());
-			server.getPlayerList()
-				.broadcastSystemMessage(
-					Component.literal("+" + blocks + (blocks == 1 ? " block" : " blocks"))
-						.withStyle(ChatFormatting.GREEN)
-						.append(Component.literal(" (" + tier + ") — world is now " + side + "×" + side).withStyle(ChatFormatting.GRAY)),
-					false
-				);
+			Component line = Component.literal("+" + blocks + (blocks == 1 ? " block" : " blocks"))
+				.withStyle(ChatFormatting.GREEN)
+				.append(Component.literal(" (" + tier + ") — world is now " + side + "×" + side).withStyle(ChatFormatting.GRAY));
+			// Clients with the mod show this as a banner instead.
+			for (ServerPlayer other : server.getPlayerList().getPlayers()) {
+				if (!Sync.hasMod(other)) {
+					other.sendSystemMessage(line);
+				}
+			}
+			EarnYourWorld.LOGGER.info("{} earned {}: +{} ({}), world is now {} wide", player.getName().getString(), holder.id(), blocks, tier, side);
 		}
+		Sync.advancementDone(server, player, holder, display, blocks, side);
 	}
 
 	/** Blocks awarded for an advancement. Hidden ones use their own tier whatever their frame. */
@@ -49,9 +59,14 @@ public final class Progress {
 	}
 
 	public static void setPoints(final MinecraftServer server, final EywState state, final int points) {
+		int before = state.points();
 		state.setPoints(points);
 		Runtime.publish(state);
+		if (state.points() > before) {
+			Effects.grew(server, state.points() - before);
+		}
 		Revealer.markAllDirty();
+		Sync.sendStatusToAll(server);
 	}
 
 	private Progress() {

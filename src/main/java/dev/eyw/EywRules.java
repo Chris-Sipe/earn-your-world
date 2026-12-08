@@ -15,6 +15,11 @@ public final class EywRules {
 		.category(GameRuleCategory.MISC)
 		.buildAndRegister(Identifier.fromNamespaceAndPath(EarnYourWorld.MOD_ID, "easy_start"));
 
+	/** On: a world border sits on the edge of the unlocked area. Read continuously, so it can be switched in play. */
+	public static final GameRule<Boolean> WORLD_BORDER = GameRuleBuilder.forBoolean(true)
+		.category(GameRuleCategory.MISC)
+		.buildAndRegister(Identifier.fromNamespaceAndPath(EarnYourWorld.MOD_ID, "world_border"));
+
 	public static void init() {
 	}
 

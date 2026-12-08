@@ -2,7 +2,18 @@
 	"required": true,
 	"package": "dev.eyw.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"mixins": ["ChunkStatusTasksMixin", "MinecraftServerMixin", "PlayerAdvancementsMixin"],
-	"injectors": { "defaultRequire": 1 },
-	"overwrites": { "requireAnnotations": true }
+	"mixins": [
+		"ChunkStatusTasksMixin",
+		"MinecraftServerMixin",
+		"PlayerAdvancementsMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	},
+	"client": [
+		"client.ClientAdvancementsMixin"
+	]
 }

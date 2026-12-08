@@ -13,7 +13,8 @@
 	"icon": "assets/eyw/icon.png",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["dev.eyw.EarnYourWorld"]
+		"main": ["dev.eyw.EarnYourWorld"],
+		"client": ["dev.eyw.client.EywClient"]
 	},
 	"mixins": ["eyw.mixins.json"],
 	"depends": {

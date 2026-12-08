@@ -27,6 +27,14 @@ public final class EywConfig {
 	public boolean growEachSide = true;
 	public boolean affectNether = true;
 	public boolean announce = true;
+	/** A world border on the edge of the unlocked area. The eyw:world_border game rule must be on as well. */
+	public boolean worldBorder = true;
+	/** A chime for everyone and sparkles along the new edge each time the world grows. */
+	public boolean growEffects = true;
+	/** Client: the banner at the top of the screen for advancements and their steps. Replaces the vanilla toast. */
+	public boolean showBanner = true;
+	/** Client: the small world-size readout in the corner. */
+	public boolean showReadout = true;
 	/** Upper bound on time spent revealing terrain per level per tick. */
 	public int revealMillisPerTick = 8;
 	/**
