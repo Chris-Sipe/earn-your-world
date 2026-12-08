@@ -53,6 +53,18 @@ public final class Sync {
 		if (state != null && report == null) {
 			report = Feasibility.analyse(server, state.centerX(), state.centerZ());
 		}
+		if (state != null) {
+			dev.eyw.Progress.keepGrowing(server);
+		}
+	}
+
+	/** The report for the running world, worked out now if nobody has yet. Only call for a world the mod is active in. */
+	public static Feasibility.Report report(final MinecraftServer server) {
+		if (report == null) {
+			EywState state = Runtime.state(server);
+			report = Feasibility.analyse(server, state.centerX(), state.centerZ());
+		}
+		return report;
 	}
 
 	/** True when this player's client shows banners itself, so chat lines about growth would only repeat them. */

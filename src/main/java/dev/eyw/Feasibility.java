@@ -50,7 +50,8 @@ import org.jspecify.annotations.Nullable;
  * the smallest world size that contains it: ores and fluids by counting the real hidden blocks near the centre,
  * structures and biomes by asking the generator. Then the run is played forward: earn everything the current size
  * allows, grow by the blocks those award, repeat. Growing never removes anything, so this greedy pass is exact for
- * the needs it knows about. Anything further out than the size reached with every advancement earned can never appear.
+ * the needs it knows about. Where that stalls, the keep-growing rule (see {@link Progress#keepGrowing}) takes the world
+ * on to the nearest thing still missing, so with that rule on only things the generator cannot find at all are out of reach.
  *
  * <p>Server thread only. A full analysis generates the chunks near the centre as far as FEATURES and takes a few seconds.
  */
@@ -61,6 +62,9 @@ public final class Feasibility {
 	private static final int BIOME_STEP = 32;
 	private static final int[] OVERWORLD_BIOME_HEIGHTS = {-40, 0, 64, 140};
 	private static final int[] NETHER_BIOME_HEIGHTS = {64};
+	/** How far the full analysis looks for things the earned size would never reach: structure grid cells, and blocks for biomes. */
+	private static final int FAR_STRUCTURE_CELLS = 48;
+	private static final int FAR_BIOME_BLOCKS = 6400;
 
 	/** The world size at which something becomes available, and what decided it. */
 	public record Need(int side, String why) {
@@ -73,7 +77,11 @@ public final class Feasibility {
 		}
 	}
 
-	public record Report(int centerX, int centerZ, int maxSide, int finalSide, List<Entry> entries, List<Identifier> unchecked) {
+	/**
+	 * @param earnedSide the size reached on earned blocks alone, before the keep-growing rule adds anything
+	 * @param finalSide  the size once everything reachable is earned
+	 */
+	public record Report(int centerX, int centerZ, int maxSide, int earnedSide, int finalSide, List<Entry> entries, List<Identifier> unchecked) {
 		public long reachableCount() {
 			return this.entries.stream().filter(Entry::reachable).count();
 		}
@@ -94,6 +102,8 @@ public final class Feasibility {
 	private final MinecraftServer server;
 	private final Shared shared;
 	private final boolean countBlocks;
+	/** True for the full analysis of a world that keeps growing: nothing is ruled out for being beyond the earned size. */
+	private final boolean far;
 	private final ServerLevel overworld;
 	private final @Nullable ServerLevel nether;
 	private final int centerX;
@@ -112,6 +122,7 @@ public final class Feasibility {
 		this.server = server;
 		this.shared = shared;
 		this.countBlocks = countBlocks;
+		this.far = countBlocks && EywConfig.get().keepGrowing;
 		this.overworld = server.overworld();
 		this.nether = EywConfig.get().affectNether ? server.getLevel(Level.NETHER) : null;
 		this.centerX = centerX;
@@ -129,6 +140,7 @@ public final class Feasibility {
 	/**
 	 * @param countBlocks when false, ores and fluids are taken as present and no chunks are generated. That is the
 	 *                    quick form used to compare candidate centres, where only structures and biomes differ much.
+	 *                    The quick form also leaves the keep-growing rule out, so it counts what earned blocks alone reach.
 	 */
 	public static Report analyse(final MinecraftServer server, final int centerX, final int centerZ, final Shared shared, final boolean countBlocks) {
 		EywConfig config = EywConfig.get();
@@ -168,6 +180,7 @@ public final class Feasibility {
 		int[] earnedAt = new int[ids.size()];
 		java.util.Arrays.fill(earnedAt, UNREACHABLE);
 		int earnedPoints = 0;
+		int earnedSide = -1;
 		int side = config.sideFor(0);
 		boolean progressed = true;
 		while (progressed) {
@@ -180,6 +193,23 @@ public final class Feasibility {
 				}
 			}
 			side = config.sideFor(earnedPoints);
+			if (!progressed && earnedSide < 0) {
+				earnedSide = side;
+			}
+			if (!progressed && f.far) {
+				// Stalled with things further out: the world grows to the nearest of them.
+				int next = UNREACHABLE;
+				for (int i = 0; i < ids.size(); i++) {
+					if (earnedAt[i] == UNREACHABLE) {
+						next = Math.min(next, needs.get(i).side());
+					}
+				}
+				if (next != UNREACHABLE) {
+					earnedPoints = Math.max(earnedPoints, config.pointsForSide(next));
+					side = config.sideFor(earnedPoints);
+					progressed = true;
+				}
+			}
 		}
 
 		List<Entry> entries = new ArrayList<>();
@@ -189,7 +219,7 @@ public final class Feasibility {
 		for (String problem : f.problems) {
 			EarnYourWorld.LOGGER.warn("Feasibility table: {}", problem);
 		}
-		return new Report(centerX, centerZ, maxSide, side, entries, unchecked);
+		return new Report(centerX, centerZ, maxSide, earnedSide, side, entries, unchecked);
 	}
 
 	/** Entries in requirements.json that name something this game version does not have. Empty when the table is sound. */
@@ -291,7 +321,7 @@ public final class Feasibility {
 	}
 
 	private Need limit(final int side, final String what) {
-		return side > this.maxSide ? new Need(UNREACHABLE, what + " (the world tops out at " + this.maxSide + ")") : new Need(side, what);
+		return side > this.maxSide && !this.far ? new Need(UNREACHABLE, what + " (the world tops out at " + this.maxSide + ")") : new Need(side, what);
 	}
 
 	// ---- blocks ----
@@ -396,7 +426,7 @@ public final class Feasibility {
 			return new Need(UNREACHABLE, what + " (not in this game version)");
 		}
 		// The radius is in placement grid cells, which are at least 12 chunks for everything looked up here.
-		int cells = Math.max(2, this.maxSide / 2 / (12 * 16) + 2);
+		int cells = Math.max(this.far ? FAR_STRUCTURE_CELLS : 2, this.maxSide / 2 / (12 * 16) + 2);
 		Pair<BlockPos, Holder<Structure>> found = level.getChunkSource().getGenerator().findNearestMapStructure(level, wanted, new BlockPos(cx, 64, cz), cells, false);
 		if (found == null) {
 			return new Need(UNREACHABLE, what + " (none in range)");
@@ -419,6 +449,14 @@ public final class Feasibility {
 		int best = UNREACHABLE;
 		for (Holder<Biome> biome : wanted) {
 			best = Math.min(best, sides.getOrDefault(biome, UNREACHABLE));
+		}
+		if (best == UNREACHABLE && this.far) {
+			int cx = inNether ? Math.floorDiv(this.centerX, 8) : this.centerX;
+			int cz = inNether ? Math.floorDiv(this.centerZ, 8) : this.centerZ;
+			Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(wanted::contains, new BlockPos(cx, 64, cz), FAR_BIOME_BLOCKS, 64, 64);
+			if (found != null) {
+				best = Math.max(1, sideFor(found.getFirst().getX() - cx, found.getFirst().getZ() - cz));
+			}
 		}
 		return best == UNREACHABLE ? new Need(UNREACHABLE, what + " (none in range)") : this.limit(best, what + " " + best / 2 + " blocks from the centre");
 	}
