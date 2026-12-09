@@ -52,6 +52,10 @@ public class EywGameTest {
 			helper.assertTrue(level.getChunkAt(new BlockPos(x + 70, 0, z + 70)).hasAttached(ChunkStash.TYPE), name + ": a far chunk should keep its terrain stashed");
 		}
 
+		// Water that poured off the edge into a void column must not stop that column from being revealed.
+		for (int y = overworld.getMinY(); y <= overworld.getMinY() + 120; y++) {
+			overworld.setBlock(new BlockPos(cx + 5, y, cz), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 8), 0);
+		}
 		// 10 blocks earned: every edge is 10 out from the centre, side 21.
 		Progress.setPoints(server, state, 10);
 		Revealer.flush(overworld);
@@ -63,6 +67,10 @@ public class EywGameTest {
 			helper.assertTrue(solidBlocks(level, x + 10, z + 10) > 0, name + ": +10 should be revealed at side 21");
 			helper.assertTrue(solidBlocks(level, x - 10, z - 10) > 0, name + ": -10 should be revealed at side 21");
 			helper.assertTrue(solidBlocks(level, x + 11, z) == 0, name + ": +11 should still be void at side 21");
+			if (level == overworld) {
+				helper.assertTrue(level.getBlockState(new BlockPos(x + 5, level.getMinY(), z)).is(net.minecraft.world.level.block.Blocks.BEDROCK),
+					"a void column that filled with falling water should still get its terrain back");
+			}
 			helper.assertTrue(solidBlocks(level, x, z - 11) == 0, name + ": -11 should still be void at side 21");
 		}
 

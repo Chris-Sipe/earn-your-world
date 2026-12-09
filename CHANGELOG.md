@@ -12,6 +12,7 @@ First release, for Minecraft Java 26.3 on Fabric.
 - Press J for a list of every advancement: worth, progress, what is missing, and whether this world can reach it.
 - A world border follows the edge of the unlocked area; a chime plays on every expansion.
 - Mobs spawn normally in a small world: the game's rules against spawning within 24 blocks of the world spawn, and in any chunk not wholly inside the world border, are lifted, since the early world is smaller than both.
+- Water or lava that pours off the edge into the void no longer leaves a one-block hole when that column is revealed.
 - Works in the Overworld and the Nether. The End is unchanged.
 - Server-side: players can join a server running the mod without installing anything.
 - Earn Your World Lite: a datapack with the same scoring that grows the world border instead of revealing terrain.

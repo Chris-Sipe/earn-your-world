@@ -27,6 +27,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -220,8 +221,10 @@ public final class Revealer {
 		int openCount = 0;
 		for (int z = 0; z < 16; z++) {
 			for (int x = 0; x < 16; x++) {
-				boolean open = region.contains(baseX + x, baseZ + z) && !previous.contains(baseX + x, baseZ + z);
-				if (open) {
+				boolean inside = region.contains(baseX + x, baseZ + z);
+				boolean open = inside && !previous.contains(baseX + x, baseZ + z);
+				// A column opened earlier whose floor is still missing was blocked by water that had poured into it.
+				if (open || inside && floorMissing(chunk, stash, baseX + x, baseZ + z)) {
 					opening[openCount++] = z << 4 | x;
 				}
 			}
@@ -255,8 +258,10 @@ public final class Revealer {
 							continue;
 						}
 						pos.set(baseX + x, baseY + y, baseZ + z);
-						// Never overwrite something a player built out into the void.
-						if (chunk.getBlockState(pos).isAir()) {
+						// Never overwrite something a player built out into the void. Water and lava do not count: they pour
+						// off the edge into columns that are still void, and would otherwise keep the whole column empty.
+						BlockState existing = chunk.getBlockState(pos);
+						if (existing.isAir() || existing.getBlock() instanceof LiquidBlock) {
 							level.setBlock(pos, state, flags);
 						}
 					}
@@ -313,6 +318,21 @@ public final class Revealer {
 				new ChunkStash(snapshot.side(), stash.spawnPending(), stash.sections(), List.copyOf(keptBlockEntities), List.copyOf(keptEntities))
 			);
 		}
+	}
+
+	/** True if the stash has a solid block at the very bottom of this column and the world has air or liquid there. */
+	private static boolean floorMissing(final LevelChunk chunk, final ChunkStash stash, final int x, final int z) {
+		for (ChunkStash.Section section : stash.sections()) {
+			if (section.index() == 0) {
+				BlockState stashed = section.states().get(x & 15, 0, z & 15);
+				if (stashed.isAir() || stashed.getBlock() instanceof LiquidBlock) {
+					return false;
+				}
+				BlockState existing = chunk.getBlockState(new BlockPos(x, chunk.getMinY(), z));
+				return existing.isAir() || existing.getBlock() instanceof LiquidBlock;
+			}
+		}
+		return false;
 	}
 
 	private Revealer() {
