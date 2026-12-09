@@ -52,6 +52,7 @@ public class EywScreen extends Screen {
 	private List<Payloads.Row> visible = List.of();
 	private int laidOutVersion = -1;
 	private int requestTicks;
+	private final int openedVersion = ClientState.rowsVersion;
 	private final List<Button> filterButtons = new ArrayList<>();
 
 	public EywScreen(final @Nullable Screen parent) {
@@ -137,8 +138,8 @@ public class EywScreen extends Screen {
 
 	@Override
 	public boolean isPauseScreen() {
-		// A paused singleplayer server would never answer the request for the list.
-		return false;
+		// A paused singleplayer server would never answer the request for the list, so pause once the answer is in.
+		return ClientState.rowsVersion != this.openedVersion;
 	}
 
 	private int contentWidth() {
