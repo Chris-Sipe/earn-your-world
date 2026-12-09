@@ -8,6 +8,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -31,18 +33,32 @@ public final class VerifiedSeeds {
 	static {
 		try (InputStream in = VerifiedSeeds.class.getResourceAsStream("/eyw/seeds.json")) {
 			if (in != null) {
-				try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-					JsonArray seeds = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("seeds");
-					for (JsonElement element : seeds) {
-						JsonArray entry = element.getAsJsonArray();
-						long seed = Long.parseLong(entry.get(0).getAsString());
-						CENTRES.put(seed, new int[] {entry.get(1).getAsInt(), entry.get(2).getAsInt()});
-						SEEDS.add(seed);
-					}
-				}
+				read(in, true);
 			}
 		} catch (IOException | RuntimeException e) {
 			EarnYourWorld.LOGGER.error("Could not read eyw/seeds.json; new worlds will use ordinary random seeds", e);
+		}
+		// For scripts/verify_seeds.py: candidates that get their scouted centre without being offered to new worlds.
+		String candidates = System.getProperty("eyw.candidateSeeds");
+		if (candidates != null) {
+			try (InputStream in = Files.newInputStream(Path.of(candidates))) {
+				read(in, false);
+			} catch (IOException | RuntimeException e) {
+				EarnYourWorld.LOGGER.error("Could not read candidate seeds from {}", candidates, e);
+			}
+		}
+	}
+
+	private static void read(final InputStream in, final boolean offer) throws IOException {
+		try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+			JsonArray seeds = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("seeds");
+			for (JsonElement element : seeds) {
+				JsonArray entry = element.getAsJsonArray();
+				long seed = Long.parseLong(entry.get(0).getAsString());
+				if (CENTRES.put(seed, new int[] {entry.get(1).getAsInt(), entry.get(2).getAsInt()}) == null && offer) {
+					SEEDS.add(seed);
+				}
+			}
 		}
 	}
 

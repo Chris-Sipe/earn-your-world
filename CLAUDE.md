@@ -14,7 +14,7 @@ Fabric mod, Minecraft 26.3, Java 25, Mojang names (the game is unobfuscated sinc
 | Put the current code into the owner's Modrinth instance | `python scripts/deploy.py` (do this after every change they will test; they then only press Play) |
 | Decompile Minecraft for reading | `./gradlew genSources` |
 | Package jar, Modrinth pack and lite datapack into `dist/` | `python scripts/make_dist.py` (after a build) |
-| Find seeds with everything in reach | `/eyw scout <count>` on `runServer` (appends to `run/eyw-scout.tsv`, ~50 seeds/s, about 1 hit in 3,000), then `python scripts/verify_seeds.py run/eyw-scout.tsv` (a real world per hit, ~1 min each) |
+| Find seeds with everything in reach | `/eyw scout <count>` on `runServer` (appends to `run/eyw-scout.tsv`, ~50 seeds/s, about 1 hit in 3,000), then `python scripts/verify_seeds.py run/eyw-scout.tsv --keep --jobs 8` (a real world per hit, ~10 s each at 8 jobs). `python scripts/sweep.py <rounds> <seeds per round>` does both in rounds |
 | Regenerate the lite datapack for a new game version | `python scripts/make_datapack.py <minecraft jar>` |
 | Release | bump `version` in `gradle.properties`, update `CHANGELOG.md`, push tag `v<version>` |
 

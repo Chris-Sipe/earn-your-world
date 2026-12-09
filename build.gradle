@@ -12,6 +12,17 @@ loom {
 			sourceSet sourceSets.main
 		}
 	}
+	// scripts/verify_seeds.py runs several servers at once, each in its own folder with the candidate seeds to check.
+	runs {
+		server {
+			if (project.hasProperty('eywRunDir')) {
+				runDir project.property('eywRunDir')
+			}
+			if (project.hasProperty('eywCandidateSeeds')) {
+				vmArg "-Deyw.candidateSeeds=${project.property('eywCandidateSeeds')}"
+			}
+		}
+	}
 }
 
 fabricApi {

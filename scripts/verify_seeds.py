@@ -1,29 +1,32 @@
-"""Check scouted seeds in real worlds and write the ones that hold up to src/main/resources/eyw/seeds.json.
+"""Check scouted seeds in real worlds and write the ones that pass to src/main/resources/eyw/seeds.json.
 
-Usage: python scripts/verify_seeds.py <eyw-scout.tsv> [more.tsv ...] [--keep]
+Usage: python scripts/verify_seeds.py <eyw-scout.tsv> [more.tsv ...] [--keep] [--jobs N]
 
 Seeds come from `/eyw scout <count>` on a dev server (`./gradlew runServer`), which appends to run/eyw-scout.tsv.
-The scout judges a seed from its noise alone and estimates structures, so each candidate is then given a real world
-here: the dev server creates it, the full feasibility pass runs, and the seed is kept only if nothing but
+Each complete one gets a new world here; it is kept when the full report (blocks counted) still says that only
 nether/fast_travel is out of reach. About a minute per seed. --keep adds to the seeds already in the list
-instead of starting it again. Run after a game update: world generation changes move everything.
+instead of replacing it. --jobs runs that many servers at once, each in its own folder run/verify-<n>.
+The list in the source tree is only written at the end, and after every 25 seeds as a checkpoint.
 """
 import json
 import pathlib
+import queue
 import re
 import shutil
 import subprocess
 import sys
+import threading
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEEDS = ROOT / "src" / "main" / "resources" / "eyw" / "seeds.json"
 RUN = ROOT / "run"
+CANDIDATES = RUN / "verify-candidates.json"
 ALLOWED_MISSING = {"nether/fast_travel"}
 
 
-def write(seeds):
+def write(seeds, path=SEEDS):
     lines = ",\n".join(f'    ["{seed}", {x}, {z}]' for seed, x, z in seeds)
-    SEEDS.write_text(
+    path.write_text(
         '{\n  "_comment": "Seeds with a centre from which every advancement but nether/fast_travel is in reach. '
         'Made by scripts/verify_seeds.py; each entry is seed, x, z.",\n  "seeds": [\n' + lines + "\n  ]\n}\n",
         encoding="utf-8", newline="\n",
@@ -40,14 +43,29 @@ def candidates(paths):
     return list(out.values())
 
 
-def check(seed):
-    props = RUN / "server.properties"
+def prepare(job):
+    """A run folder for one worker: the dev server's settings on a port of its own."""
+    folder = RUN / f"verify-{job}"
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(RUN / "eula.txt", folder / "eula.txt")
+    if (RUN / "config").exists():
+        shutil.copytree(RUN / "config", folder / "config", dirs_exist_ok=True)
+    text = (RUN / "server.properties").read_text(encoding="utf-8")
+    text = re.sub(r"(?m)^server-port=.*$", f"server-port={25600 + job}", text)
+    (folder / "server.properties").write_text(text, encoding="utf-8")
+    return folder
+
+
+def check(seed, folder):
+    props = folder / "server.properties"
     text = props.read_text(encoding="utf-8")
     props.write_text(re.sub(r"(?m)^level-seed=.*$", f"level-seed={seed}", text), encoding="utf-8")
-    shutil.rmtree(RUN / "world", ignore_errors=True)
+    shutil.rmtree(folder / "world", ignore_errors=True)
     gradlew = "gradlew.bat" if sys.platform == "win32" else "./gradlew"
     process = subprocess.Popen(
-        [str(ROOT / gradlew), "runServer", "--console=plain"], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        [str(ROOT / gradlew), "runServer", "--console=plain", f"-PeywRunDir={folder.relative_to(ROOT).as_posix()}",
+         f"-PeywCandidateSeeds={CANDIDATES.as_posix()}"],
+        cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", shell=sys.platform == "win32",
     )
     lines = []
@@ -72,26 +90,56 @@ def check(seed):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--keep"]
+    argv = sys.argv[1:]
+    jobs = 1
+    if "--jobs" in argv:
+        at = argv.index("--jobs")
+        jobs = max(1, int(argv[at + 1]))
+        del argv[at:at + 2]
+    args = [a for a in argv if a != "--keep"]
     if not args:
         sys.exit(__doc__)
     kept = []
-    if "--keep" in sys.argv and SEEDS.exists():
+    if "--keep" in argv and SEEDS.exists():
         kept = [(int(s), x, z) for s, x, z in json.loads(SEEDS.read_text(encoding="utf-8"))["seeds"]]
     todo = [c for c in candidates(args) if c[0] not in {k[0] for k in kept}]
-    original = (RUN / "server.properties").read_text(encoding="utf-8")
-    print(f"{len(todo)} candidate(s) to check, {len(kept)} already kept")
+    print(f"{len(todo)} candidate(s) to check, {len(kept)} already kept", flush=True)
+    # A candidate has to be known to the mod for its world to start at the scouted centre.
+    write(todo, CANDIDATES)
+    work = queue.Queue()
+    for candidate in todo:
+        work.put(candidate)
+    lock = threading.Lock()
+    done = [0]
+
+    def worker(job):
+        folder = prepare(job)
+        while True:
+            try:
+                candidate = work.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                ok, summary = check(candidate[0], folder)
+            except Exception as error:  # one broken run must not end the sweep
+                ok, summary = False, f"check failed: {error}"
+            with lock:
+                done[0] += 1
+                print(f"[{done[0]}/{len(todo)}] {candidate[0]}: {'kept' if ok else 'dropped'} ({summary})", flush=True)
+                if ok:
+                    kept.append(candidate)
+                if done[0] % 25 == 0:
+                    write(kept)
+
+    threads = [threading.Thread(target=worker, args=(job,)) for job in range(min(jobs, max(1, len(todo))))]
     try:
-        for i, candidate in enumerate(todo, 1):
-            # The seed has to be on the list for the world to start at the scouted centre.
-            write(kept + [candidate])
-            ok, summary = check(candidate[0])
-            print(f"[{i}/{len(todo)}] {candidate[0]}: {'kept' if ok else 'dropped'} ({summary})", flush=True)
-            if ok:
-                kept.append(candidate)
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
     finally:
-        write(kept)
-        (RUN / "server.properties").write_text(original, encoding="utf-8")
+        with lock:
+            write(kept)
     print(f"{len(kept)} seed(s) in {SEEDS.relative_to(ROOT)}")
 
 
