@@ -13,8 +13,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -76,15 +74,9 @@ public class EywClient implements ClientModInitializer {
 
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && ClientState.active()) {
-				int bottom = 0;
-				for (AbstractWidget widget : Screens.getWidgets(screen)) {
-					bottom = Math.max(bottom, widget.getY() + widget.getHeight());
-				}
-				Screens.getWidgets(screen).add(
-					Button.builder(Component.translatable("eyw.screen.title"), button -> client.gui.setScreen(new EywScreen(screen)))
-						.bounds(width / 2 - 102, bottom + 4, 204, 20)
-						.build()
-				);
+				// Its own gold bar at the top of the screen, apart from the vanilla buttons.
+				Screens.getWidgets(screen).add(0, new GoldButton(width / 2 - 102, 12, 204, 20,
+					Component.translatable("eyw.menu.button"), button -> client.gui.setScreen(new EywScreen(screen))));
 			}
 		});
 	}

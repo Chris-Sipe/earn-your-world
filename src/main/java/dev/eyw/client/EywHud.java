@@ -27,11 +27,11 @@ public final class EywHud {
 	private static final int MIN_WIDTH = 150;
 	private static final int MAX_WIDTH = 260;
 	private static final int PILL_HEIGHT = 20;
-	private static final int PILL_EDGE = 0xFF10131C;
+	static final int PILL_EDGE = 0xFF10131C;
 	private static final int PILL_BLUE = 0xFF1C6EA4;
 	private static final int PILL_BLUE_LIGHT = 0xFF3A8CC2;
-	private static final int PILL_GOLD = 0xFFC9961A;
-	private static final int PILL_GOLD_LIGHT = 0xFFE6B740;
+	static final int PILL_GOLD = 0xFFC9961A;
+	static final int PILL_GOLD_LIGHT = 0xFFE6B740;
 	private static final int TOP = 10;
 	private static final long CONFETTI_MS = 3600;
 	private static final int[] CONFETTI = {0xFF5C5C, 0xFFD23F, 0x4DFF6A, 0x4DC3FF, 0xC77DFF, 0xFFFFFF, 0xFF8AD8};
@@ -275,7 +275,7 @@ public final class EywHud {
 		}
 	}
 
-	private static void rounded(final GuiGraphicsExtractor graphics, final int x, final int y, final int width, final int height, final int color) {
+	static void rounded(final GuiGraphicsExtractor graphics, final int x, final int y, final int width, final int height, final int color) {
 		graphics.fill(x + 1, y, x + width - 1, y + height, color);
 		graphics.fill(x, y + 1, x + 1, y + height - 1, color);
 		graphics.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
