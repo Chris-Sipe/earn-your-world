@@ -28,6 +28,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -248,6 +249,19 @@ public final class Revealer {
 
 		if (any) {
 			BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+			// Water or lava that poured off the old edge into these columns. Terrain is about to be written through it
+			// without block updates, which would leave pieces of the flow cut off from their source and never told.
+			LongArrayList poured = new LongArrayList();
+			for (int i = 0; i < openCount; i++) {
+				int x = opening[i] & 15;
+				int z = opening[i] >> 4;
+				int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+				for (int y = chunk.getMinY(); y <= top; y++) {
+					if (chunk.getBlockState(pos.set(baseX + x, y, baseZ + z)).getBlock() instanceof LiquidBlock) {
+						poured.add(pos.asLong());
+					}
+				}
+			}
 			for (ChunkStash.Section section : stash.sections()) {
 				int baseY = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(section.index()));
 				for (int y = 0; y < 16; y++) {
@@ -271,6 +285,17 @@ public final class Revealer {
 						}
 					}
 				}
+			}
+			// Now that the terrain is in, let what is left of the flow and everything around it react: cut-off water
+			// drains, and lava that water reaches turns to stone.
+			for (int i = 0; i < poured.size(); i++) {
+				pos.set(poured.getLong(i));
+				BlockState now = chunk.getBlockState(pos);
+				BlockPos fixed = pos.immutable();
+				if (!now.getFluidState().isEmpty()) {
+					level.scheduleTick(fixed, now.getFluidState().getType(), now.getFluidState().getType().getTickDelay(level));
+				}
+				level.updateNeighborsAt(fixed, now.getBlock());
 			}
 		}
 
@@ -325,11 +350,11 @@ public final class Revealer {
 		}
 	}
 
-	/** True if the stash has a solid block at the very bottom of this column and the world has air or liquid there. */
 	private static boolean bubbles(final BlockState below) {
 		return below.is(BlockTags.ENABLES_BUBBLE_COLUMN_DRAG_DOWN) || below.is(BlockTags.ENABLES_BUBBLE_COLUMN_PUSH_UP);
 	}
 
+	/** True if the stash has a solid block at the very bottom of this column and the world has air or liquid there. */
 	private static boolean floorMissing(final LevelChunk chunk, final ChunkStash stash, final int x, final int z) {
 		for (ChunkStash.Section section : stash.sections()) {
 			if (section.index() == 0) {

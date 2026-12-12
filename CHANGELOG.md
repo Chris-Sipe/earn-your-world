@@ -18,5 +18,6 @@ First release, for Minecraft Java 26.3 on Fabric.
 - Earn Your World Lite: a datapack with the same scoring that grows the world border instead of revealing terrain.
 - Water over magma blocks and soul sand forms its bubble column when that terrain is revealed.
 - Leaves of a tree cut in two by the edge decay once you break a log near them.
+- Water and lava that poured off the edge no longer hang in place, cut off from their source, when terrain is revealed through them.
 
 Known limits: leaving the Nether through a portal far from the centre can put you outside the revealed area.

@@ -58,7 +58,7 @@ public class EywGameTest {
 		}
 
 		// Water that poured off the edge into a void column must not stop that column from being revealed.
-		for (int y = overworld.getMinY(); y <= overworld.getMinY() + 120; y++) {
+		for (int y = overworld.getMinY(); y <= overworld.getMinY() + 300; y++) {
 			overworld.setBlock(new BlockPos(cx + 5, y, cz), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 8), 0);
 		}
 		// 10 blocks earned: every edge is 10 out from the centre, side 21.
@@ -73,6 +73,10 @@ public class EywGameTest {
 			helper.assertTrue(solidBlocks(level, x - 10, z - 10) > 0, name + ": -10 should be revealed at side 21");
 			helper.assertTrue(solidBlocks(level, x + 11, z) == 0, name + ": +11 should still be void at side 21");
 			if (level == overworld) {
+				// What is left of the poured water above the new terrain has to be told to flow again, or it hangs there.
+				BlockPos left = new BlockPos(x + 5, level.getMinY() + 300, z);
+				helper.assertTrue(!level.getFluidState(left).isEmpty() && level.getFluidTicks().hasScheduledTick(left, level.getFluidState(left).getType()),
+					"poured water left above revealed terrain should be scheduled to update");
 				helper.assertTrue(level.getBlockState(new BlockPos(x + 5, level.getMinY(), z)).is(net.minecraft.world.level.block.Blocks.BEDROCK),
 					"a void column that filled with falling water should still get its terrain back");
 			}
