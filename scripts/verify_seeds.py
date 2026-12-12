@@ -130,6 +130,9 @@ def main():
         kept = [(int(s), x, z) for s, x, z in json.loads(SEEDS.read_text(encoding="utf-8"))["seeds"]]
     todo = [c for c in candidates(args) if c[0] not in {k[0] for k in kept}]
     print(f"{len(todo)} candidate(s) to check, {len(kept)} already kept", flush=True)
+    # Compile once here: several servers starting at the same moment would otherwise all try to, and trip over each other.
+    gradlew = "gradlew.bat" if sys.platform == "win32" else "./gradlew"
+    subprocess.run([str(ROOT / gradlew), "classes", "-q"], cwd=ROOT, check=True, shell=sys.platform == "win32")
     # A candidate has to be known to the mod for its world to start at the scouted centre.
     write(todo, CANDIDATES)
     work = queue.Queue()

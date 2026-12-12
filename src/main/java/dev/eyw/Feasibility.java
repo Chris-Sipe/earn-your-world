@@ -40,6 +40,19 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -57,6 +70,8 @@ public final class Feasibility {
 	public static final int UNREACHABLE = Integer.MAX_VALUE;
 	/** Structure searches return where a structure starts; the part a player needs can be this far from it. */
 	private static final int STRUCTURE_MARGIN = 16;
+	/** How far a structure's suspicious blocks can lie from the chunk it starts in. */
+	private static final int BRUSH_MARGIN = 96;
 	private static final int BIOME_STEP = 32;
 	private static final int[] OVERWORLD_BIOME_HEIGHTS = {-40, 0, 64, 140};
 	private static final int[] NETHER_BIOME_HEIGHTS = {64};
@@ -105,6 +120,7 @@ public final class Feasibility {
 	private final List<String> problems = new ArrayList<>();
 	private final Map<Boolean, Map<Holder<Biome>, Integer>> biomeSides = new HashMap<>();
 	private @Nullable Map<Block, int[]> blockHistograms;
+	private final Map<String, BrushScan> brushScans = new HashMap<>();
 	private int blockScanSide;
 
 	private Feasibility(final MinecraftServer server, final int centerX, final int centerZ, final int maxSide, final Shared shared, final boolean countBlocks, final @Nullable WorldProbe probe) {
@@ -225,6 +241,17 @@ public final class Feasibility {
 					case "block" -> this.blocks(parts[1].substring(0, parts[1].lastIndexOf(':')));
 					case "structure" -> this.holders(Registries.STRUCTURE, parts[1]);
 					case "nether_structure" -> this.holders(Registries.STRUCTURE, parts[1]);
+					case "brush_loot" -> {
+						String[] loot = parts[1].split(":");
+						if (loot.length != 5) {
+							this.problems.add("brush_loot needs structure, item and count: '" + option + "'");
+						} else {
+							this.holders(Registries.STRUCTURE, loot[0] + ":" + loot[1]);
+							if (BuiltInRegistries.ITEM.get(Identifier.fromNamespaceAndPath(loot[2], loot[3])).isEmpty()) {
+								this.problems.add("no item " + loot[2] + ":" + loot[3]);
+							}
+						}
+					}
 					case "biome", "nether_biome" -> this.holders(Registries.BIOME, parts[1]);
 					default -> {
 						if (!this.defs.has(option)) {
@@ -281,6 +308,10 @@ public final class Feasibility {
 				: this.structure(true, Math.floorDiv(this.centerX, 8), Math.floorDiv(this.centerZ, 8), parts[1]);
 			case "biome" -> this.biome(false, parts[1]);
 			case "nether_biome" -> !this.probe.hasNether() ? Need.NONE : this.biome(true, parts[1]);
+			case "brush_loot" -> {
+				String[] loot = parts[1].split(":");
+				yield this.brushLoot(loot[0] + ":" + loot[1], Identifier.fromNamespaceAndPath(loot[2], loot[3]), Integer.parseInt(loot[4]));
+			}
 			default -> {
 				if (!this.defs.has(option) || this.resolving.contains(option)) {
 					this.problems.add("unknown or circular requirement '" + option + "'");
@@ -412,6 +443,144 @@ public final class Feasibility {
 		int side = sideFor(dx + Integer.signum(dx) * STRUCTURE_MARGIN, dz + Integer.signum(dz) * STRUCTURE_MARGIN);
 		int distance = Math.max(Math.abs(dx), Math.abs(dz));
 		return this.limit(side, what + " " + distance + " blocks from the centre");
+	}
+
+	// ---- loot hidden in suspicious sand and gravel ----
+
+	/**
+	 * A structure being in reach does not mean its loot is: a warm ocean ruin has a few suspicious sand blocks and each
+	 * holds a sniffer egg one time in fifteen. What each block holds was fixed when the world was made, so the ruins in
+	 * reach are generated, nearest first, and every suspicious block in them is rolled.
+	 */
+	private Need brushLoot(final String structureSpec, final Identifier item, final int count) {
+		if (!this.countBlocks || !(this.probe instanceof WorldProbe.Live)) {
+			// The quick form compares centres without generating anything; the structure stands in for its loot.
+			return this.structure(false, this.centerX, this.centerZ, structureSpec);
+		}
+		String what = count + "x " + item.getPath().replace('_', ' ') + " in " + structureSpec.replace("minecraft:", "").replace('_', ' ');
+		BrushScan scan = this.brushScans.computeIfAbsent(structureSpec + " " + item, k -> new BrushScan(structureSpec, item));
+		long started = System.nanoTime();
+		int side = scan.sideOf(count);
+		EarnYourWorld.LOGGER.info("Looked for {}: {} found in {} structure(s), {} chunk(s) read, {} ms",
+			what, scan.sides.size(), scan.structures, scan.scannedChunks.size(), (System.nanoTime() - started) / 1_000_000L);
+		if (side == UNREACHABLE) {
+			return new Need(UNREACHABLE, what + " (only " + scan.sides.size() + " in the " + scan.structures + " in range)");
+		}
+		return this.limit(side, what + ", " + side / 2 + " blocks from the centre");
+	}
+
+	/** The suspicious blocks holding one item, found by working outwards through one kind of structure. */
+	private final class BrushScan {
+		private final List<Holder<Structure>> wanted;
+		private final Identifier item;
+		/** Chunks where one of the structures may start, nearest first. */
+		private final List<ChunkPos> candidates = new ArrayList<>();
+		private final Set<Long> scannedChunks = new HashSet<>();
+		/** The world size at which each block found so far comes into reach, ascending. */
+		final List<Integer> sides = new ArrayList<>();
+		int structures;
+		private int next;
+
+		BrushScan(final String structureSpec, final Identifier item) {
+			this.wanted = Feasibility.this.holders(Registries.STRUCTURE, structureSpec);
+			this.item = item;
+			int reach = Feasibility.this.maxSide / 2;
+			ChunkGeneratorStructureState state = Feasibility.this.overworld.getChunkSource().getGeneratorState();
+			for (Holder<StructureSet> set : state.possibleStructureSets()) {
+				if (set.value().structures().stream().anyMatch(entry -> this.wanted.contains(entry.structure()))
+					&& set.value().placement() instanceof RandomSpreadStructurePlacement spread) {
+					int spacing = spread.spacing();
+					int cells = reach / (spacing * 16) + 1;
+					int cellX = Math.floorDiv(Feasibility.this.centerX >> 4, spacing);
+					int cellZ = Math.floorDiv(Feasibility.this.centerZ >> 4, spacing);
+					for (int dz = -cells; dz <= cells; dz++) {
+						for (int dx = -cells; dx <= cells; dx++) {
+							ChunkPos chunk = spread.getPotentialStructureChunk(state.getLevelSeed(), (cellX + dx) * spacing, (cellZ + dz) * spacing);
+							if (this.distance(chunk) <= reach + BRUSH_MARGIN) {
+								this.candidates.add(chunk);
+							}
+						}
+					}
+				}
+			}
+			this.candidates.sort(Comparator.comparingInt(this::distance));
+		}
+
+		private int distance(final ChunkPos chunk) {
+			return Math.max(Math.abs(chunk.getMiddleBlockX() - Feasibility.this.centerX), Math.abs(chunk.getMiddleBlockZ() - Feasibility.this.centerZ));
+		}
+
+		/** The world size that holds this many, or UNREACHABLE. Looks no further than it has to. */
+		int sideOf(final int count) {
+			while (this.next < this.candidates.size()) {
+				ChunkPos candidate = this.candidates.get(this.next);
+				// Nothing in a structure further out than this can come into reach before the ones already found.
+				if (this.sides.size() >= count && 2 * (this.distance(candidate) - BRUSH_MARGIN) > this.sides.get(count - 1)) {
+					break;
+				}
+				this.next++;
+				this.scan(candidate);
+			}
+			return this.sides.size() >= count ? this.sides.get(count - 1) : UNREACHABLE;
+		}
+
+		private void scan(final ChunkPos candidate) {
+			ServerLevel level = Feasibility.this.overworld;
+			ChunkAccess startChunk = level.getChunkSource().getChunk(candidate.x(), candidate.z(), ChunkStatus.STRUCTURE_STARTS, true);
+			if (startChunk == null) {
+				return;
+			}
+			for (Holder<Structure> structure : this.wanted) {
+				StructureStart start = startChunk.getStartForStructure(structure.value());
+				if (start == null || !start.isValid()) {
+					continue;
+				}
+				this.structures++;
+				BoundingBox box = start.getBoundingBox();
+				for (int cz = box.minZ() >> 4; cz <= box.maxZ() >> 4; cz++) {
+					for (int cx = box.minX() >> 4; cx <= box.maxX() >> 4; cx++) {
+						if (this.scannedChunks.add(ChunkPos.pack(cx, cz))) {
+							this.scanChunk(level, cx, cz);
+						}
+					}
+				}
+			}
+			this.sides.sort(Comparator.naturalOrder());
+		}
+
+		private void scanChunk(final ServerLevel level, final int cx, final int cz) {
+			ChunkAccess chunk = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FEATURES, true);
+			if (chunk == null) {
+				return;
+			}
+			List<CompoundTag> tags = new ArrayList<>();
+			// Hidden terrain keeps its block entities in the stash; revealed or never-carved terrain has them in the chunk.
+			ChunkStash stash = chunk.getAttached(ChunkStash.TYPE);
+			if (stash != null) {
+				tags.addAll(stash.blockEntities());
+			}
+			for (BlockPos pos : chunk.getBlockEntitiesPos()) {
+				CompoundTag tag = chunk.getBlockEntityNbtForSaving(pos, level.registryAccess());
+				if (tag != null) {
+					tags.add(tag);
+				}
+			}
+			for (CompoundTag tag : tags) {
+				Identifier table = Identifier.tryParse(tag.getStringOr("LootTable", ""));
+				long seed = tag.getLongOr("LootTableSeed", 0L);
+				// Without a seed the roll happens when the block is brushed, so nothing is promised.
+				if (table == null || seed == 0L || !tag.getStringOr("id", "").equals("minecraft:brushable_block")) {
+					continue;
+				}
+				LootTable loot = level.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, table));
+				LootParams params = new LootParams.Builder(level).create(LootContextParamSets.EMPTY);
+				for (ItemStack stack : loot.getRandomItems(params, seed)) {
+					if (BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(this.item)) {
+						this.sides.add(sideFor(tag.getIntOr("x", 0) - Feasibility.this.centerX, tag.getIntOr("z", 0) - Feasibility.this.centerZ));
+					}
+				}
+			}
+		}
 	}
 
 	// ---- biomes ----

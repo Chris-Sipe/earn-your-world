@@ -19,6 +19,7 @@ First release, for Minecraft Java 26.3 on Fabric.
 - Water over magma blocks and soul sand forms its bubble column when that terrain is revealed.
 - Leaves of a tree cut in two by the edge decay once you break a log near them.
 - Springs in revealed terrain start to flow, as they do in a normal world.
+- Sniffer advancements are only called possible when the warm ocean ruins in reach really hold eggs: one for the egg, snifflet and seed advancements, two for Two by Two.
 - The advancement requirements were checked against the game's data: frogs, netherite gear, turtles, llamas and the newer mobs are now accounted for, and Uh Oh and the spear advancement are included.
 - Water and lava that poured off the edge no longer hang in place, cut off from their source, when terrain is revealed through them.
 

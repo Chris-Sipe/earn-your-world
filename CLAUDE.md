@@ -86,8 +86,8 @@ so each size contains the previous one.
 - Candidate centres are scored without counting blocks, so the quick score can be higher than the full report for the final
   centre (121 against 110 on seed -777).
 - The requirements table has been checked against the game's advancement, spawn and recipe data, not against play.
-  A structure counts as enough for its loot: one warm ocean ruin in reach passes the sniffer advancements although each
-  suspicious sand has a 1 in 15 chance of an egg.
+  Structures stand in for their loot, except sniffer eggs: `brush_loot` generates the warm ocean ruins in reach and rolls
+  each suspicious sand with its stored seed (full analysis only; the quick form and `SeedScout` still go by the structure).
 - With easy start off the search still takes the nearest column with wood, which is usually a tree as well.
 - A full survival playthrough. Structure-dependent advancements (fortress, stronghold, monument, trial chambers, ancient city)
   have not been checked in play.
