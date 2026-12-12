@@ -90,7 +90,20 @@ ending back. Advancements the requirements table does not know (other mods, data
 either; they stay in the list as ordinary open rows. The check runs when an advancement is awarded and once on server start, so worlds that
 finished before this feature existed get the call on their next load.
 
-`/eyw home` (operator only) starts the call by hand, for worlds where the report is wrong and for testing.
+## Testing commands
+
+All operator only, all under the existing `/eyw` command.
+
+| Command | What it does |
+|---|---|
+| `/eyw finish` | Grants the player every advancement this world can reach, exactly as if earned (the world grows, banners play), which sets off the call. |
+| `/eyw home` | Starts the call by hand without granting anything. Also the fix for a world the report misjudged. |
+| `/eyw home tp` | Teleports the player to the lectern. |
+| `/eyw poem` | Plays the poem screen as a preview. Choosing and signing in a preview changes nothing. |
+| `/eyw home reset` | Takes the world back to before the call: beam, mission, lectern, signatures and the new advancement are removed. Refused once the world has been opened, because hidden terrain cannot be hidden again. |
+
+Testing "open" for real therefore needs a throwaway world or a copy of the save. `/eyw status` also reports
+the ending's state (not called, called, returned, kept, opened).
 
 ## Approaches considered for the choice
 
@@ -110,14 +123,17 @@ The owner picked the poem screen.
 - "Keep" is revisitable for ever; the object you return to cannot be destroyed.
 - The mission pins itself, behaves like a pinned goal, and cannot be turned off until the player arrives.
 - A beam appears as soon as everything but the one advancement is done.
+- Everything is per world, not per player: one mission, one return, one choice.
+- The poem should not read as machine-written: plain, specific, a little dry, in the manner of the vanilla
+  ending rather than of a greeting card.
+- There are testing commands so the owner can try the ending without playing a whole run.
 - Both choices carry meaning: the bubble as a home of your own; the open world as the infinite, with the
   last advancement waiting in it. The "keep" text should carry the thought that the list never mattered.
 
-## Open question for the owner
+## Open questions
 
-- **How long the beam lasts.** Proposed: it burns from the call until the first signature, either way, then
-  goes out for good; the lectern remains as the marker. The alternative is a permanent beam over the first
-  block.
+None. The beam question was put to the owner and not answered, so the designer's pick stands until they say
+otherwise: the beam burns from the call until the first signature, either way, then goes out for good.
 
 ## Decisions made by the designer (open to correction)
 
@@ -125,10 +141,10 @@ The owner picked the poem screen.
   mod's spawn rules all stop; the world border returns to the vanilla default in every dimension, vanilla
   advancement toasts and vanilla spawn rules return. What remains: the lectern and its book, the list
   screen as a record, and the Subspace Bubble entry, now earnable.
-- **Per player and per world.** The call, the lectern, the choice and the signatures belong to the world.
-  The mission and the advancement belong to each player: everyone, including players who join later, keeps
-  the pinned mission until they themselves return. Each player sees the full opening the first time they
-  read the book; the short "you came back" text is for players who have read it before.
+- **How "per world" is carried out** (the owner's decision, below): the first player to reach the first
+  block completes the mission for the world. The advancement is then given to every player online, and to
+  anyone else the next time they join. The full opening plays until the world has a signature; after that
+  everyone gets the short "back again" text.
 - **The Lite datapack gets no ending.** It is out of scope.
 
 - **The beam is drawn by the mod's client**, not a real beacon block, so it works under a roof and cannot
@@ -154,34 +170,33 @@ The owner picked the poem screen.
 - **Seed checking and the feasibility table are untouched**: the new advancement is excluded from growth,
   from the totals and from the reachability report.
 
-## The text (first draft, for the owner to edit)
+## The text (for the owner to edit)
 
-Kept in the language file, one entry per line, so it can be edited without touching code.
+Kept in the language file, one entry per line, so it can be edited without touching code. Second draft.
 
 **Opening**
 
-> You were given one block.
-> One block, and a sky too big for it.
+> You started on one block.
+> You probably remember what it was.
 >
-> You did not ask for more.
-> You earned it:
-> a step, a tree, a night survived,
-> a furnace lit, a door that closed behind you.
+> There was a tree, if you were lucky,
+> and nothing at all on every side.
 >
-> Each thing you learned, the world answered.
-> It gave back exactly what you had become.
+> You punched the tree. Everybody does.
+> Then the world got one block wider, and you noticed,
+> and after that you couldn't stop.
 >
-> And now it has nothing left to ask.
-> Everything this small world held, you found.
-> Every edge it has, you drew.
+> Some of it was hard. The first night was hard.
+> Some of it was only walking somewhere new
+> and turning round to see how far the edge had moved.
 >
-> So here you are again, where it all started,
-> standing on the first block,
-> and it is still only a block,
-> and you are not who stood here then.
+> That's all of it now.
+> Everything that fits in here, you've done.
 >
-> There is one thing left, and it is not a task.
-> It is only a question.
+> So this is the block again.
+> It hasn't changed. Look around from it anyway.
+>
+> One more thing, and then the book is quiet.
 
 **The two lines**
 
@@ -191,30 +206,29 @@ Kept in the language file, one entry per line, so it can be edited without touch
 
 **If kept**
 
-> Then let the map end where your walls end.
-> The list was only ever a way of walking you home.
-> Nothing past this edge is missing.
+> Good.
+> Then this is the whole map, and you know every part of it.
 >
-> This is a whole world.
-> It was whole when it was one block wide.
+> There was a list. You can stop reading it.
+> It got you out of the house, and that's all it was for.
 >
-> Stay as long as you like.
-> The book will be here.
+> The book stays here in case you ever think differently.
 
 **If opened**
 
-> Then let the edge go.
+> All right.
+> Watch the edge. It's going now.
 >
-> You built a home small enough to know by heart.
-> It will still be here, at the centre of everything.
+> Your place is still here, in the middle,
+> the same size it always was.
 >
-> There is one road left that no small world could hold.
-> Go and find how far it runs.
+> There's one thing on the list that needed more room than this.
+> It's a long walk. You have the room.
 
 **On returning after "keep"**
 
-> You came back.
-> The world is as you left it, and so is the question.
+> Back again.
+> Nothing here has changed. Same question.
 
 ## Constraints
 
