@@ -27,6 +27,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -263,6 +264,10 @@ public final class Revealer {
 						BlockState existing = chunk.getBlockState(pos);
 						if (existing.isAir() || existing.getBlock() instanceof LiquidBlock) {
 							level.setBlock(pos, state, flags);
+							// Placed without neighbour updates, water over magma or soul sand would never be told to bubble.
+							if (state.getBlock() instanceof LiquidBlock && state.getFluidState().isSource() && bubbles(chunk.getBlockState(pos.below()))) {
+								level.scheduleTick(pos.immutable(), state.getBlock(), 20);
+							}
 						}
 					}
 				}
@@ -321,6 +326,10 @@ public final class Revealer {
 	}
 
 	/** True if the stash has a solid block at the very bottom of this column and the world has air or liquid there. */
+	private static boolean bubbles(final BlockState below) {
+		return below.is(BlockTags.ENABLES_BUBBLE_COLUMN_DRAG_DOWN) || below.is(BlockTags.ENABLES_BUBBLE_COLUMN_PUSH_UP);
+	}
+
 	private static boolean floorMissing(final LevelChunk chunk, final ChunkStash stash, final int x, final int z) {
 		for (ChunkStash.Section section : stash.sections()) {
 			if (section.index() == 0) {
