@@ -71,6 +71,18 @@ public final class EywCommand {
 						.executes(c -> home(c.getSource()))
 						.then(Commands.literal("tp").executes(c -> homeTp(c.getSource())))
 						.then(Commands.literal("reset").executes(c -> homeReset(c.getSource())))
+						.then(
+							// For testing from the server console, where nobody can stand at the lectern.
+							Commands.literal("open")
+								.requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
+								.executes(c -> homeOpen(c.getSource()))
+						)
+				)
+				.then(
+					// What the last page of the lectern's book runs. Anyone may, but only standing at the lectern.
+					Commands.literal("sign")
+						.then(Commands.literal("keep").executes(c -> sign(c.getSource(), false)))
+						.then(Commands.literal("open").executes(c -> sign(c.getSource(), true)))
 				)
 				.then(
 					Commands.literal("set")
@@ -251,6 +263,30 @@ public final class EywCommand {
 		BlockPos at = Homecoming.home(source.getServer(), state);
 		net.minecraft.server.level.ServerPlayer player = source.getPlayerOrException();
 		player.teleportTo(source.getServer().overworld(), at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5, java.util.Set.of(), player.getYRot(), player.getXRot(), false);
+		return 1;
+	}
+
+	private static int homeOpen(final CommandSourceStack source) {
+		EywState state = stateOrFail(source);
+		if (state == null) {
+			return 0;
+		}
+		if (state.stage() == EywState.Stage.OPENED) {
+			source.sendFailure(Component.literal(Homecoming.Refusal.ALREADY_OPEN.message));
+			return 0;
+		}
+		Homecoming.open(source.getServer(), state, source.getTextName());
+		source.sendSuccess(() -> Component.literal("The world is opening."), true);
+		return 1;
+	}
+
+	private static int sign(final CommandSourceStack source, final boolean open) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		net.minecraft.server.level.ServerPlayer player = source.getPlayerOrException();
+		Homecoming.Refusal refusal = Homecoming.sign(player, open, player.getName().getString());
+		if (refusal != null) {
+			source.sendFailure(Component.literal(refusal.message));
+			return 0;
+		}
 		return 1;
 	}
 

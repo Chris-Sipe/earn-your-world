@@ -21,7 +21,7 @@ abstract class NaturalSpawnerMixin {
 	@Inject(method = "isRightDistanceToPlayerAndSpawnPoint", at = @At("HEAD"), cancellable = true)
 	private static void eyw$ignoreWorldSpawn(final ServerLevel level, final ChunkAccess chunk, final BlockPos.MutableBlockPos pos,
 			final double nearestPlayerDistanceSqr, final CallbackInfoReturnable<Boolean> cir) {
-		if (Runtime.snapshot() == null) {
+		if (!Runtime.limiting()) {
 			return;
 		}
 		if (nearestPlayerDistanceSqr <= 576.0 || !level.getWorldBorder().isWithinBounds(pos)) {

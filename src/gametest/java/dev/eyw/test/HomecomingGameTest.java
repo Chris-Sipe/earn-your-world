@@ -114,7 +114,7 @@ public class HomecomingGameTest {
 		Homecoming.reset(server, state);
 		helper.assertTrue(state.stage() == EywState.Stage.NONE, "reset should go back to before the call");
 		helper.assertTrue(!player.getAdvancements().getOrStartProgress(home).isDone(), "reset should take the advancement back");
-		player.discard();
+		leave(server, player);
 		helper.succeed();
 	}
 
@@ -135,7 +135,7 @@ public class HomecomingGameTest {
 		helper.assertTrue(dev.eyw.HomeLectern.is(overworld, pos) && !dev.eyw.HomeLectern.is(overworld, pos.above()), "only that block is the lectern");
 
 		java.util.List<String> commands = commands(dev.eyw.HomeLectern.book(state));
-		helper.assertTrue(commands.contains("/eyw home sign keep") && commands.contains("/eyw home sign open"), "the book should offer both choices, found " + commands);
+		helper.assertTrue(commands.contains("/eyw sign keep") && commands.contains("/eyw sign open"), "the book should offer both choices, found " + commands);
 		String text = text(dev.eyw.HomeLectern.book(state));
 		helper.assertTrue(text.contains("You started on one block.") && text.contains("Keep this world your own") && text.contains("Let the edge go"),
 			"the book should hold the poem and the two lines");
@@ -186,7 +186,7 @@ public class HomecomingGameTest {
 		for (net.minecraft.world.entity.item.ItemEntity item : overworld.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(8, 400, 8))) {
 			item.discard();
 		}
-		player.discard();
+		leave(server, player);
 		helper.succeed();
 	}
 
@@ -221,6 +221,133 @@ public class HomecomingGameTest {
 			}, net.minecraft.network.chat.Style.EMPTY);
 		}
 		return found;
+	}
+
+	@GameTest
+	public void signingHasRules(final GameTestHelper helper) {
+		helper.assertTrue(Homecoming.cleanName("", "Steve").equals("Steve"), "an empty name falls back to the player's");
+		helper.assertTrue(Homecoming.cleanName("   ", "Steve").equals("Steve"), "a blank name falls back to the player's");
+		helper.assertTrue(Homecoming.cleanName("a".repeat(40), "Steve").equals("a".repeat(32)), "a long name is cut to 32 letters");
+		helper.assertTrue(Homecoming.cleanName("\u00a7kAda\n", "Steve").equals("Ada"), "formatting codes and line breaks are removed, got '" + Homecoming.cleanName("\u00a7kAda\n", "Steve") + "'");
+
+		MinecraftServer server = helper.getLevel().getServer();
+		EywState state = detached(server);
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		net.minecraft.core.BlockPos at = Homecoming.home(server, state);
+		player.teleportTo(server.overworld(), at.getX() + 1.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
+		helper.assertTrue(Homecoming.sign(server, state, player, false, "Ada") == Homecoming.Refusal.NOT_CALLED, "nothing can be signed before the call");
+		helper.assertTrue(state.stage() == EywState.Stage.NONE && state.signatures().isEmpty(), "a refused signature changes nothing");
+
+		Homecoming.call(server, state);
+		player.teleportTo(server.overworld(), at.getX() + 9.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
+		helper.assertTrue(Homecoming.sign(server, state, player, true, "Ada") == Homecoming.Refusal.TOO_FAR, "nine blocks from the lectern is too far to sign");
+		helper.assertTrue(state.stage() == EywState.Stage.CALLED && state.signatures().isEmpty(), "a refused signature changes nothing");
+
+		player.teleportTo(server.overworld(), at.getX() + 1.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
+		helper.assertTrue(Homecoming.sign(server, state, player, false, "  ") == null, "keeping should be accepted at the lectern");
+		helper.assertTrue(state.stage() == EywState.Stage.KEPT && state.signatures().size() == 1, "keeping is recorded");
+		helper.assertTrue(state.signatures().getFirst().name().equals(player.getName().getString()) && !state.signatures().getFirst().open(), "a blank signature is the player's own name");
+		helper.assertTrue(state.signatures().getFirst().date().matches("\\d{4}-\\d{2}-\\d{2}"), "the signature is dated");
+
+		// Open cannot be undone, so keeping is refused afterwards. (The stage is set by hand: really opening reveals the test world.)
+		state.setStage(EywState.Stage.OPENED);
+		helper.assertTrue(Homecoming.sign(server, state, player, false, "Ada") == Homecoming.Refusal.ALREADY_OPEN, "an opened world cannot be kept");
+		helper.assertTrue(Homecoming.sign(server, state, player, true, "Ada") == Homecoming.Refusal.ALREADY_OPEN, "or opened twice");
+		helper.assertTrue(state.signatures().size() == 1, "a refused signature changes nothing");
+
+		dev.eyw.HomeLectern.remove(server.overworld(), state);
+		leave(server, player);
+		helper.succeed();
+	}
+
+	/**
+	 * Opening the world for real. Called at the end of the growth test, the only one that needs hidden terrain:
+	 * what this reveals stays revealed. Leaves the shared world limited again, as the other tests expect.
+	 */
+	static void openingTheWorld(final GameTestHelper helper, final MinecraftServer server, final int points) {
+		net.minecraft.server.level.ServerLevel overworld = server.overworld();
+		EywState real = Runtime.state(server);
+		EywState state = detached(server);
+		state.setPoints(points);
+		Runtime.publish(state);
+		int cx = state.centerX();
+		int cz = state.centerZ();
+		int side = dev.eyw.EywConfig.get().sideFor(points);
+		int out = side / 2 + 3;
+		helper.assertTrue(column(overworld, cx + out, cz) == 0 && column(overworld, cx + 400, cz + 400) == 0, "terrain beyond the edge should start hidden");
+		helper.assertTrue(Runtime.limiting(), "an ordinary run is limited");
+
+		Homecoming.call(server, state);
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		net.minecraft.core.BlockPos at = Homecoming.home(server, state);
+		player.teleportTo(overworld, at.getX() + 1.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
+		helper.assertTrue(Homecoming.sign(server, state, player, false, "Ada") == null, "keep");
+		for (int i = 0; i < 40; i++) {
+			Homecoming.advanceRing(server, state);
+		}
+		dev.eyw.Revealer.flush(overworld);
+		helper.assertTrue(Runtime.limiting() && column(overworld, cx + out, cz) == 0, "keeping the world changes nothing about it");
+
+		helper.assertTrue(Homecoming.sign(server, state, player, true, "Ada") == null, "then open");
+		helper.assertTrue(state.stage() == EywState.Stage.OPENED, "the choice is saved before anything is revealed");
+		helper.assertTrue(state.signatures().size() == 2 && !state.signatures().get(0).open() && state.signatures().get(1).open(), "both signatures are kept, in order");
+		helper.assertTrue(!Runtime.limiting(), "an opening world is no longer limited");
+		Homecoming.advanceRing(server, state);
+		int early = Runtime.snapshot().side();
+		helper.assertTrue(early > side && early < Runtime.OPEN_SIDE, "the edge should move outward in steps, was " + early);
+		for (int i = 0; i < 400 && Runtime.snapshot().side() < Runtime.OPEN_SIDE; i++) {
+			Homecoming.advanceRing(server, state);
+		}
+		helper.assertTrue(Runtime.snapshot().side() == Runtime.OPEN_SIDE, "the ring should give way to a fully open world");
+		dev.eyw.Revealer.flush(overworld);
+		helper.assertTrue(column(overworld, cx + out, cz) > 0 && column(overworld, cx + 400, cz + 400) > 0, "hidden terrain should be back");
+		helper.assertTrue(!overworld.getChunkAt(new net.minecraft.core.BlockPos(cx + 400, 0, cz + 400)).hasAttached(dev.eyw.ChunkStash.TYPE), "an opened chunk keeps no stash");
+		helper.assertTrue(column(overworld, cx + 3000, cz) > 0, "a chunk generated after opening is ordinary terrain");
+		helper.assertTrue(overworld.getWorldBorder().getSize() > 5.0E7 && overworld.getWorldBorder().getCenterX() == 0 && overworld.getWorldBorder().getWarningBlocks() == 5,
+			"the world border should be back to the game's own");
+		dev.eyw.Border.tick(server);
+		helper.assertTrue(overworld.getWorldBorder().getSize() > 5.0E7, "and the mod should leave it alone from then on");
+
+		// No more growth: advancements are just advancements again.
+		AdvancementHolder task = server.getAdvancements().get(net.minecraft.resources.Identifier.withDefaultNamespace("story/mine_stone"));
+		int before = real.points();
+		boolean had = real.isAwarded(task.id());
+		complete(player, task);
+		helper.assertTrue(real.points() == before && real.isAwarded(task.id()) == had, "an opened world does not grow or count advancements");
+
+		// A server that stopped halfway through opening: on the next start the saved stage alone opens everything.
+		Runtime.publish(real);
+		helper.assertTrue(Runtime.limiting(), "the shared test world is limited again");
+		helper.assertTrue(column(overworld, cx + 6000, cz) == 0, "a chunk generated under the limit is hidden");
+		EywState stopped = detached(server);
+		stopped.setPoints(points);
+		stopped.setStage(EywState.Stage.OPENED);
+		Runtime.publish(stopped);
+		helper.assertTrue(Runtime.snapshot().open() && Runtime.snapshot().side() == Runtime.OPEN_SIDE, "a saved opened world starts fully open");
+		dev.eyw.Revealer.flush(overworld);
+		helper.assertTrue(column(overworld, cx + 6000, cz) > 0, "and what was still hidden comes back");
+
+		Runtime.publish(real);
+		dev.eyw.HomeLectern.remove(overworld, state);
+		leave(server, player);
+	}
+
+	private static int column(final net.minecraft.server.level.ServerLevel level, final int x, final int z) {
+		net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkAt(new net.minecraft.core.BlockPos(x, 0, z));
+		net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+		int count = 0;
+		for (int y = level.getMinY(); y <= level.getMaxY(); y++) {
+			if (!chunk.getBlockState(pos.set(x, y, z)).isAir()) {
+				count++;
+			}
+		}
+		return count;
+	}
+
+	/** Mock players stay in the server's player list after discard(), where the next test would find them standing at the lectern. */
+	private static void leave(final MinecraftServer server, final ServerPlayer player) {
+		player.teleportTo(server.overworld(), player.getX() + 100000, player.getY(), player.getZ(), java.util.Set.of(), 0, 0, false);
+		player.discard();
 	}
 
 	static void complete(final ServerPlayer player, final AdvancementHolder holder) {

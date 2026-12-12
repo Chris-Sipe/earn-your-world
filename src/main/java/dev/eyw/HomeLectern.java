@@ -132,9 +132,9 @@ public final class HomeLectern {
 		if (stage != EywState.Stage.OPENED) {
 			pages.add(Filterable.passThrough(Component.empty()
 				.append("\n\n")
-				.append(choice(PoemText.keepLine(), "/eyw home sign keep"))
+				.append(choice(PoemText.keepLine(), "/eyw sign keep"))
 				.append("\n\n\n")
-				.append(choice(PoemText.openLine(), "/eyw home sign open"))));
+				.append(choice(PoemText.openLine(), "/eyw sign open"))));
 		}
 		ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
 		book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(PoemText.text("eyw.home.book")), "Earn Your World", 0, pages, true));

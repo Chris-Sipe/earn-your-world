@@ -104,6 +104,7 @@ public class EywGameTest {
 		helper.assertTrue(solidBlocks(overworld, cx + 97, cz + 97) > 0, "a late-generated chunk inside the square should have terrain");
 		helper.assertTrue(solidBlocks(overworld, cx + 97, cz + 300) == 0, "a late-generated chunk outside the square should be void");
 
+		HomecomingGameTest.openingTheWorld(helper, server, 100);
 		helper.succeed();
 	}
 

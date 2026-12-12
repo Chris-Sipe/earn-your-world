@@ -52,7 +52,7 @@ public final class Effects {
 	}
 
 	public static void grew(final MinecraftServer server, final int gained) {
-		if (!EywConfig.get().growEffects) {
+		if (!EywConfig.get().growEffects || !Runtime.limiting()) {
 			return;
 		}
 		// A burst of awards (a command granting everything) should not stack hundreds of runs.
@@ -98,6 +98,18 @@ public final class Effects {
 		}
 	}
 
+	/** The edge letting go: a long low tone, then sparkles riding the edge outward for as long as it can be seen. */
+	public static void opened(final MinecraftServer server) {
+		int now = server.getTickCount();
+		toAll(server, SoundEvents.BEACON_DEACTIVATE, 1.6F, 0.6F);
+		toAll(server, SoundEvents.BELL_RESONATE, 2.0F, 0.6F);
+		queue.add(new Later(now + 10, () -> toAll(server, SoundEvents.END_PORTAL_SPAWN, 0.5F, 1.2F)));
+		for (int wave = 0; wave < 16; wave++) {
+			int index = wave;
+			queue.add(new Later(now + wave * 4, () -> sparkleAll(server, index)));
+		}
+	}
+
 	/** The call home: a bell and a beacon, heard by everyone wherever they are. */
 	public static void called(final MinecraftServer server) {
 		int now = server.getTickCount();
@@ -115,7 +127,8 @@ public final class Effects {
 
 	private static void sparkleAll(final MinecraftServer server, final int wave) {
 		Runtime.Snapshot snapshot = Runtime.snapshot();
-		if (snapshot == null) {
+		// A fully opened world has no edge left to light up.
+		if (snapshot == null || snapshot.side() >= Runtime.OPEN_SIDE) {
 			return;
 		}
 		for (ServerLevel level : server.getAllLevels()) {

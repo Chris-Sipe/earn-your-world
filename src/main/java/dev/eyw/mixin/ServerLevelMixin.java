@@ -18,7 +18,7 @@ abstract class ServerLevelMixin {
 	@Redirect(method = "canSpawnEntitiesInChunk",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/border/WorldBorder;isWithinBounds(Lnet/minecraft/world/level/ChunkPos;)Z"))
 	private boolean eyw$chunkTouchesBorder(final WorldBorder border, final ChunkPos pos) {
-		if (Runtime.snapshot() == null) {
+		if (!Runtime.limiting()) {
 			return border.isWithinBounds(pos);
 		}
 		return dev.eyw.Border.touches(border, pos);

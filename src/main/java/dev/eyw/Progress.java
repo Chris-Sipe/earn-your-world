@@ -15,6 +15,10 @@ public final class Progress {
 		EywState state = Runtime.state(server);
 		// Advancements without display info are recipe unlocks and other bookkeeping, not achievements.
 		DisplayInfo display = holder.value().display().orElse(null);
+		// In an opened world advancements are just advancements again: nothing grows and nothing is counted.
+		if (state != null && !Runtime.limiting()) {
+			return;
+		}
 		// The ending's own advancement marks a return, not a discovery: no blocks, and not part of the world's count.
 		if (state == null || display == null || holder.id().equals(Homecoming.ADVANCEMENT)) {
 			return;

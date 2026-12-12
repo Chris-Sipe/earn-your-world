@@ -34,6 +34,27 @@ public final class Homecoming {
 	private static final String CRITERION = "returned";
 	private static final int ARRIVAL_TICKS = 10;
 	private static final int LECTERN_TICKS = 20;
+	/** How close to the lectern a player has to be to sign. */
+	public static final int SIGN_REACH = 8;
+	/** Blocks the edge moves outward per tick, on each side, while a world opens. */
+	public static final int RING_STEP = 16;
+	/** Side at which the moving edge is past anything a player can see, and the world simply becomes open. */
+	public static final int RING_END = 1100;
+	private static final int NAME_LENGTH = 32;
+	/** Side the moving edge has reached, or -1 when no world is opening. Not saved: a restart opens the rest at once. */
+	private static int ring = -1;
+
+	public enum Refusal {
+		NOT_CALLED("Nothing has called you here yet."),
+		TOO_FAR("You have to be at the lectern on your first block to sign."),
+		ALREADY_OPEN("This world is already open.");
+
+		public final String message;
+
+		Refusal(final String message) {
+			this.message = message;
+		}
+	}
 
 	public static void register() {
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -103,6 +124,108 @@ public final class Homecoming {
 		if (server.getTickCount() % LECTERN_TICKS == 0) {
 			HomeLectern.ensure(server.overworld(), state);
 		}
+		advanceRing(server, state);
+	}
+
+	/** Signs the book for this player, with the world's own state. */
+	public static @org.jspecify.annotations.Nullable Refusal sign(final ServerPlayer player, final boolean open, final String typedName) {
+		MinecraftServer server = player.level().getServer();
+		EywState state = Runtime.state(server);
+		return state == null ? Refusal.NOT_CALLED : sign(server, state, player, open, typedName);
+	}
+
+	/**
+	 * Writes a name under one of the two choices. Keeping can be signed as often as anyone likes and changes nothing
+	 * about the world; opening can be signed once.
+	 *
+	 * @return why it was refused, or null when it was signed
+	 */
+	public static @org.jspecify.annotations.Nullable Refusal sign(
+		final MinecraftServer server, final EywState state, final ServerPlayer player, final boolean open, final String typedName
+	) {
+		if (state.stage() == EywState.Stage.NONE) {
+			return Refusal.NOT_CALLED;
+		}
+		if (state.stage() == EywState.Stage.OPENED) {
+			return Refusal.ALREADY_OPEN;
+		}
+		BlockPos lectern = home(server, state);
+		if (player.level().dimension() != Level.OVERWORLD || player.distanceToSqr(lectern.getX() + 0.5, lectern.getY() + 0.5, lectern.getZ() + 0.5) > SIGN_REACH * SIGN_REACH) {
+			return Refusal.TOO_FAR;
+		}
+		String name = cleanName(typedName, player.getName().getString());
+		if (open) {
+			open(server, state, name);
+		} else {
+			state.addSignature(new EywState.Signature(name, java.time.LocalDate.now().toString(), false));
+			state.setStage(EywState.Stage.KEPT);
+			HomeLectern.ensure(server.overworld(), state);
+			EarnYourWorld.LOGGER.info("{} signed to keep the world as it is", name);
+			Sync.sendStatusToAll(server);
+		}
+		return null;
+	}
+
+	/** Lets the edge go. The choice is saved first, so a server that stops while the world opens finishes on its next start. */
+	public static void open(final MinecraftServer server, final EywState state, final String name) {
+		if (state.stage() == EywState.Stage.OPENED) {
+			return;
+		}
+		if (state.stage() == EywState.Stage.NONE) {
+			state.setStage(EywState.Stage.CALLED);
+			HomeLectern.place(server.overworld(), state);
+		}
+		state.addSignature(new EywState.Signature(name, java.time.LocalDate.now().toString(), true));
+		state.setStage(EywState.Stage.OPENED);
+		HomeLectern.ensure(server.overworld(), state);
+		Border.release(server);
+		ring = EywConfig.get().sideFor(state.points());
+		Runtime.publishOpen(state, ring);
+		Revealer.markAllDirty();
+		Effects.opened(server);
+		Component line = Component.translatableWithFallback("eyw.home.opened", "%s let the edge go. The world is open.", name);
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			player.sendSystemMessage(line);
+		}
+		EarnYourWorld.LOGGER.info("{} signed to open the world", name);
+		Sync.sendStatusToAll(server);
+	}
+
+	/** One tick of an opening world: the edge moves out a step, until it is past sight and the rest opens at once. */
+	public static void advanceRing(final MinecraftServer server, final EywState state) {
+		if (ring < 0 || state.stage() != EywState.Stage.OPENED) {
+			return;
+		}
+		ring += 2 * RING_STEP;
+		if (ring >= RING_END) {
+			ring = -1;
+			Runtime.publishOpen(state, Runtime.OPEN_SIDE);
+		} else {
+			Runtime.publishOpen(state, ring);
+		}
+		Revealer.markAllDirty();
+	}
+
+	public static void clear() {
+		ring = -1;
+	}
+
+	/** A name fit to write in the book: no formatting codes or line breaks, at most 32 letters, never empty. */
+	public static String cleanName(final String typed, final String fallback) {
+		StringBuilder clean = new StringBuilder();
+		for (int i = 0; i < typed.length(); i++) {
+			char c = typed.charAt(i);
+			if (c == '\u00a7') {
+				i++;
+			} else if (!Character.isISOControl(c)) {
+				clean.append(c);
+			}
+		}
+		String name = clean.toString().strip();
+		if (name.length() > NAME_LENGTH) {
+			name = name.substring(0, NAME_LENGTH).strip();
+		}
+		return name.isEmpty() ? fallback : name;
 	}
 
 	/** The first player to stand by the first column completes the return for the whole world. */

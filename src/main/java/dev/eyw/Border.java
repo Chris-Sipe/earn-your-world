@@ -21,7 +21,8 @@ public final class Border {
 
 	public static void tick(final MinecraftServer server) {
 		Runtime.Snapshot snapshot = Runtime.snapshot();
-		if (snapshot == null || Runtime.state(server) == null) {
+		// An opened world has the game's own border back, and whatever its owner does with it afterwards.
+		if (snapshot == null || snapshot.open() || Runtime.state(server) == null) {
 			return;
 		}
 		boolean enabled = EywConfig.get().worldBorder && server.overworld().getGameRules().get(EywRules.WORLD_BORDER);
@@ -59,6 +60,19 @@ public final class Border {
 				border.lerpSizeBetween(current, target, GROW_TICKS, level.getGameTime());
 			} else {
 				border.setSize(target);
+			}
+		}
+	}
+
+	/** Puts the game's own border back in every dimension the mod had one in. Done once, when the world is opened. */
+	public static void release(final MinecraftServer server) {
+		for (ResourceKey<Level> dimension : java.util.List.of(Level.OVERWORLD, Level.NETHER)) {
+			ServerLevel level = server.getLevel(dimension);
+			if (level != null) {
+				WorldBorder border = level.getWorldBorder();
+				border.setCenter(0.0, 0.0);
+				border.setSize(WorldBorder.MAX_SIZE);
+				border.setWarningBlocks(5);
 			}
 		}
 	}

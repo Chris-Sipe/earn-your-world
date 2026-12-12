@@ -20,7 +20,7 @@ public final class LeafDecay {
 
 	public static void register() {
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
-			if (level instanceof ServerLevel serverLevel && Runtime.snapshot() != null && state.is(BlockTags.PREVENTS_NEARBY_LEAF_DECAY)) {
+			if (level instanceof ServerLevel serverLevel && Runtime.limiting() && state.is(BlockTags.PREVENTS_NEARBY_LEAF_DECAY)) {
 				refresh(serverLevel, pos);
 			}
 		});

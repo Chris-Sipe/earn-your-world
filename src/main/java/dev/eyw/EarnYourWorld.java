@@ -38,6 +38,7 @@ public class EarnYourWorld implements ModInitializer {
 			Revealer.clear();
 			Sync.clear();
 			Effects.clear();
+			Homecoming.clear();
 		});
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> Revealer.onChunkLoad(level, chunk));
 		ServerChunkEvents.CHUNK_UNLOAD.register(Revealer::onChunkUnload);
