@@ -17,5 +17,6 @@ First release, for Minecraft Java 26.3 on Fabric.
 - Server-side: players can join a server running the mod without installing anything.
 - Earn Your World Lite: a datapack with the same scoring that grows the world border instead of revealing terrain.
 - Water over magma blocks and soul sand forms its bubble column when that terrain is revealed.
+- Leaves of a tree cut in two by the edge decay once you break a log near them.
 
 Known limits: leaving the Nether through a portal far from the centre can put you outside the revealed area.

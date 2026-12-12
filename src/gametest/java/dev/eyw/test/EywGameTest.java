@@ -6,6 +6,11 @@ import dev.eyw.EywState;
 import dev.eyw.Feasibility;
 import java.util.List;
 import dev.eyw.Progress;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import dev.eyw.LeafDecay;
 import dev.eyw.Region;
 import dev.eyw.Revealer;
 import dev.eyw.Runtime;
@@ -161,6 +166,26 @@ public class EywGameTest {
 		List<String> problems = Feasibility.validate(helper.getLevel().getServer());
 		helper.assertTrue(problems.isEmpty(), "requirements.json: " + String.join("; ", problems));
 		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void leavesOfAHiddenLogDecay(final GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos start = helper.absolutePos(new BlockPos(1, 2, 1));
+		// Three leaves that still count from a log that is not there, as at the edge of the world.
+		for (int i = 0; i < 3; i++) {
+			level.setBlock(start.east(i), Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, i + 1),
+				Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+		}
+		LeafDecay.refresh(level, start.above());
+		helper.runAfterDelay(40, () -> {
+			for (int i = 0; i < 3; i++) {
+				BlockState state = level.getBlockState(start.east(i));
+				helper.assertTrue(!state.hasProperty(LeavesBlock.DISTANCE) || state.getValue(LeavesBlock.DISTANCE) == 7,
+					"a leaf with no log should count itself as unattached, found " + state);
+			}
+			helper.succeed();
+		});
 	}
 
 	@GameTest
