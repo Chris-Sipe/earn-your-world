@@ -33,6 +33,7 @@ public final class Homecoming {
 	public static final int RETURN_RADIUS = 2;
 	private static final String CRITERION = "returned";
 	private static final int ARRIVAL_TICKS = 10;
+	private static final int LECTERN_TICKS = 20;
 
 	public static void register() {
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -99,6 +100,9 @@ public final class Homecoming {
 		if (server.getTickCount() % ARRIVAL_TICKS == 0) {
 			lookForArrival(server, state);
 		}
+		if (server.getTickCount() % LECTERN_TICKS == 0) {
+			HomeLectern.ensure(server.overworld(), state);
+		}
 	}
 
 	/** The first player to stand by the first column completes the return for the whole world. */
@@ -111,6 +115,7 @@ public final class Homecoming {
 			if (player.level().dimension() == Level.OVERWORLD && !player.isSpectator()
 				&& Math.abs(player.getX() - (state.centerX() + 0.5)) <= reach && Math.abs(player.getZ() - (state.centerZ() + 0.5)) <= reach) {
 				state.setStage(EywState.Stage.RETURNED);
+				HomeLectern.ensure(server.overworld(), state);
 				for (ServerPlayer each : server.getPlayerList().getPlayers()) {
 					grant(server, each);
 				}

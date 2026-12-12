@@ -46,6 +46,7 @@ public class EarnYourWorld implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(Effects::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Homecoming::tick);
 		Homecoming.register();
+		HomeLectern.register();
 		LeafDecay.register();
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> EywCommand.register(dispatcher));
 	}

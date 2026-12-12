@@ -118,6 +118,111 @@ public class HomecomingGameTest {
 		helper.succeed();
 	}
 
+	@GameTest
+	public void theLecternCannotBeLost(final GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		net.minecraft.server.level.ServerLevel overworld = server.overworld();
+		EywState state = detached(server);
+		int cx = state.centerX();
+		int cz = state.centerZ();
+		overworld.getChunk(cx >> 4, cz >> 4);
+		int top = overworld.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, cx, cz);
+		net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(cx, top, cz);
+
+		Homecoming.call(server, state);
+		helper.assertTrue(state.lecternY() == top, "the lectern should stand on top of the first column, expected y " + top + " but was " + state.lecternY());
+		helper.assertTrue(hasTheBook(overworld, pos), "a lectern holding the book should stand on the first column");
+		helper.assertTrue(dev.eyw.HomeLectern.is(overworld, pos) && !dev.eyw.HomeLectern.is(overworld, pos.above()), "only that block is the lectern");
+
+		java.util.List<String> commands = commands(dev.eyw.HomeLectern.book(state));
+		helper.assertTrue(commands.contains("/eyw home sign keep") && commands.contains("/eyw home sign open"), "the book should offer both choices, found " + commands);
+		String text = text(dev.eyw.HomeLectern.book(state));
+		helper.assertTrue(text.contains("You started on one block.") && text.contains("Keep this world your own") && text.contains("Let the edge go"),
+			"the book should hold the poem and the two lines");
+
+		// Gone for any reason (an explosion, fire, a command): it comes back.
+		overworld.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+		dev.eyw.HomeLectern.ensure(overworld, state);
+		helper.assertTrue(hasTheBook(overworld, pos), "a missing lectern should be put back");
+		((net.minecraft.world.level.block.entity.LecternBlockEntity)overworld.getBlockEntity(pos)).clearContent();
+		dev.eyw.HomeLectern.ensure(overworld, state);
+		helper.assertTrue(hasTheBook(overworld, pos), "a missing book should be put back");
+
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+		player.gameMode.destroyBlock(pos);
+		helper.assertTrue(hasTheBook(overworld, pos), "a player should not be able to break the lectern");
+		net.minecraft.world.level.block.entity.LecternBlockEntity lectern = (net.minecraft.world.level.block.entity.LecternBlockEntity)overworld.getBlockEntity(pos);
+		lectern.createMenu(1, player.getInventory(), player).clickMenuButton(player, 3);
+		helper.assertTrue(hasTheBook(overworld, pos), "a player should not be able to take the book");
+		helper.assertTrue(!player.getInventory().contains(dev.eyw.HomeLectern.book(state)), "and should not end up holding a copy");
+
+		// The book changes with the ending: once the world is open there is nothing left to choose.
+		state.addSignature(new EywState.Signature("Ada", "2026-12-12", true));
+		state.setStage(EywState.Stage.OPENED);
+		helper.assertTrue(commands(dev.eyw.HomeLectern.book(state)).isEmpty(), "an opened world's book offers no choice");
+		helper.assertTrue(text(dev.eyw.HomeLectern.book(state)).contains("Ada"), "the book should carry the signatures");
+		dev.eyw.HomeLectern.ensure(overworld, state);
+		helper.assertTrue(commands(((net.minecraft.world.level.block.entity.LecternBlockEntity)overworld.getBlockEntity(pos)).getBook()).isEmpty(), "the lectern's book should follow the stage");
+		state.setStage(EywState.Stage.RETURNED);
+
+		Homecoming.reset(server, state);
+		helper.assertTrue(overworld.getBlockState(pos).isAir(), "reset should take the lectern away");
+
+		// A first column built up to the height limit still gets its lectern: the top block gives way.
+		java.util.List<net.minecraft.core.BlockPos> filled = new java.util.ArrayList<>();
+		for (int y = top; y <= overworld.getMaxY(); y++) {
+			net.minecraft.core.BlockPos each = new net.minecraft.core.BlockPos(cx, y, cz);
+			overworld.setBlock(each, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+			filled.add(each);
+		}
+		Homecoming.call(server, state);
+		helper.assertTrue(state.lecternY() == overworld.getMaxY() && hasTheBook(overworld, new net.minecraft.core.BlockPos(cx, overworld.getMaxY(), cz)),
+			"a column built to the height limit should get the lectern as its top block, was y " + state.lecternY());
+		Homecoming.reset(server, state);
+		for (net.minecraft.core.BlockPos each : filled) {
+			overworld.setBlock(each, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+		}
+		for (net.minecraft.world.entity.item.ItemEntity item : overworld.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(8, 400, 8))) {
+			item.discard();
+		}
+		player.discard();
+		helper.succeed();
+	}
+
+	private static boolean hasTheBook(final net.minecraft.server.level.ServerLevel level, final net.minecraft.core.BlockPos pos) {
+		return level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.LECTERN)
+			&& level.getBlockState(pos).getValue(net.minecraft.world.level.block.LecternBlock.HAS_BOOK)
+			&& level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.LecternBlockEntity lectern
+			&& lectern.getBook().is(net.minecraft.world.item.Items.WRITTEN_BOOK)
+			&& text(lectern.getBook()).contains("block");
+	}
+
+	private static java.util.List<net.minecraft.network.chat.Component> pages(final net.minecraft.world.item.ItemStack book) {
+		net.minecraft.world.item.component.WrittenBookContent content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+		return content == null ? java.util.List.of() : content.pages().stream().map(net.minecraft.server.network.Filterable::raw).toList();
+	}
+
+	private static String text(final net.minecraft.world.item.ItemStack book) {
+		StringBuilder all = new StringBuilder();
+		pages(book).forEach(page -> all.append(page.getString()).append('\n'));
+		return all.toString();
+	}
+
+	/** Every command a click somewhere in the book would run. */
+	private static java.util.List<String> commands(final net.minecraft.world.item.ItemStack book) {
+		java.util.List<String> found = new java.util.ArrayList<>();
+		for (net.minecraft.network.chat.Component page : pages(book)) {
+			page.visit((style, part) -> {
+				if (style.getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.RunCommand run) {
+					found.add(run.command());
+				}
+				return java.util.Optional.empty();
+			}, net.minecraft.network.chat.Style.EMPTY);
+		}
+		return found;
+	}
+
 	static void complete(final ServerPlayer player, final AdvancementHolder holder) {
 		for (String criterion : holder.value().criteria().keySet()) {
 			player.getAdvancements().award(holder, criterion);
