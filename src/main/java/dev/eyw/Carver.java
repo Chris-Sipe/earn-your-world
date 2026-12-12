@@ -1,5 +1,9 @@
 package dev.eyw;
 
+import net.minecraft.world.ticks.SavedTick;
+import net.minecraft.world.ticks.ProtoChunkTicks;
+import java.util.LinkedHashSet;
+import it.unimi.dsi.fastutil.shorts.ShortList;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -124,9 +128,39 @@ public final class Carver {
 			}
 		}
 
+		// What the game would do to hidden blocks when the chunk is finished has to wait until they are revealed.
+		List<Long> post = new ArrayList<>();
+		ShortList[] marked = chunk.getPostProcessing();
+		for (int index = 0; index < marked.length; index++) {
+			if (marked[index] != null) {
+				for (short packed : marked[index]) {
+					BlockPos at = ProtoChunk.unpackOffsetCoordinates(packed, chunk.getSectionYFromSectionIndex(index), chunkPos);
+					if (!region.contains(at.getX(), at.getZ())) {
+						post.add(at.asLong());
+					}
+				}
+			}
+		}
+		Set<Long> ticks = new LinkedHashSet<>();
+		if (chunk.getBlockTicks() instanceof ProtoChunkTicks<?> blockTicks) {
+			for (SavedTick<?> tick : blockTicks.scheduledTicks()) {
+				if (!region.contains(tick.pos().getX(), tick.pos().getZ())) {
+					ticks.add(tick.pos().asLong());
+				}
+			}
+		}
+		if (chunk.getFluidTicks() instanceof ProtoChunkTicks<?> fluidTicks) {
+			for (SavedTick<?> tick : fluidTicks.scheduledTicks()) {
+				if (!region.contains(tick.pos().getX(), tick.pos().getZ())) {
+					ticks.add(tick.pos().asLong());
+				}
+			}
+		}
+
 		Heightmap.primeHeightmaps(chunk, FINAL_HEIGHTMAPS);
 		chunk.initializeLightSources();
-		chunk.setAttached(ChunkStash.TYPE, new ChunkStash(snapshot.side(), unlockedColumns < 128, List.copyOf(stashed), List.copyOf(blockEntities), List.copyOf(entities)));
+		chunk.setAttached(ChunkStash.TYPE, new ChunkStash(snapshot.side(), unlockedColumns < 128, List.copyOf(stashed), List.copyOf(blockEntities), List.copyOf(entities),
+			List.copyOf(post), List.copyOf(ticks)));
 	}
 
 	private Carver() {

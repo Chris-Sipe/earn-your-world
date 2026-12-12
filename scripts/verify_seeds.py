@@ -1,12 +1,14 @@
 """Check scouted seeds in real worlds and write the ones that pass to src/main/resources/eyw/seeds.json.
 
-Usage: python scripts/verify_seeds.py <eyw-scout.tsv> [more.tsv ...] [--keep] [--jobs N]
+Usage: python scripts/verify_seeds.py <eyw-scout.tsv> [more.tsv ...] [--keep] [--jobs N] [--out FILE]
 
 Seeds come from `/eyw scout <count>` on a dev server (`./gradlew runServer`), which appends to run/eyw-scout.tsv.
 Each complete one gets a new world here; it is kept when the full report (blocks counted) still says that only
 nether/fast_travel is out of reach. About a minute per seed. --keep adds to the seeds already in the list
 instead of replacing it. --jobs runs that many servers at once, each in its own folder run/verify-<n>.
 The list in the source tree is only written at the end, and after every 25 seeds as a checkpoint.
+--out writes the result to FILE and leaves the shipped list alone, for checking the list again after the
+requirements change: `--out` with a file made from seeds.json and no --keep.
 """
 import json
 import pathlib
@@ -46,6 +48,8 @@ def candidates(paths):
 def prepare(job):
     """A run folder for one worker: the dev server's settings on a port of its own."""
     folder = RUN / f"verify-{job}"
+    # Start clean: a run that was killed can leave half-written files that stop every later server in this folder.
+    shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy(RUN / "eula.txt", folder / "eula.txt")
     if (RUN / "config").exists():
@@ -69,17 +73,34 @@ def check(seed, folder):
         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", shell=sys.platform == "win32",
     )
     lines = []
+    stopped = threading.Event()
+
+    def stop():
+        if not stopped.is_set():
+            stopped.set()
+            try:
+                process.stdin.write("stop" + chr(10))
+                process.stdin.flush()
+            except OSError:
+                pass
+
     for line in process.stdout:
         lines.append(line)
-        # A stop sent before the server is up is lost, so wait for its ready line.
-        if "Done (" in line or "Failed to start" in line:
-            process.stdin.write("stop" + chr(10))
-            process.stdin.flush()
+        # The report comes a few seconds after the server is up, later still on a busy machine, so stopping at the
+        # ready line can cut it off. Stop at the report; the ready line only starts a timer in case none comes.
+        if "advancements are reachable" in line or "Failed to start" in line:
+            stop()
+        elif "Done (" in line:
+            timer = threading.Timer(90, stop)
+            timer.daemon = True
+            timer.start()
     process.wait()
     log = "".join(lines)
     count = re.search(r"From this centre (\d+) of (\d+) advancements are reachable", log)
     start = re.search(r"New world starts on the column at x=(-?\d+), z=(-?\d+)", log)
     if "on the verified list" not in log or not count or not start:
+        # Keep the output: this is a failed run, not a verdict on the seed.
+        (RUN / f"verify-failed-{seed}.log").write_text(log, encoding="utf-8")
         return False, "world was not created as expected"
     missing = set()
     for found in re.finditer(r"Out of reach: (.*?) \(", log):
@@ -95,6 +116,11 @@ def main():
     if "--jobs" in argv:
         at = argv.index("--jobs")
         jobs = max(1, int(argv[at + 1]))
+        del argv[at:at + 2]
+    out = SEEDS
+    if "--out" in argv:
+        at = argv.index("--out")
+        out = pathlib.Path(argv[at + 1]).resolve()
         del argv[at:at + 2]
     args = [a for a in argv if a != "--keep"]
     if not args:
@@ -129,7 +155,7 @@ def main():
                 if ok:
                     kept.append(candidate)
                 if done[0] % 25 == 0:
-                    write(kept)
+                    write(kept, out)
 
     threads = [threading.Thread(target=worker, args=(job,)) for job in range(min(jobs, max(1, len(todo))))]
     try:
@@ -139,8 +165,8 @@ def main():
             thread.join()
     finally:
         with lock:
-            write(kept)
-    print(f"{len(kept)} seed(s) in {SEEDS.relative_to(ROOT)}")
+            write(kept, out)
+    print(f"{len(kept)} seed(s) in {out}")
 
 
 if __name__ == "__main__":

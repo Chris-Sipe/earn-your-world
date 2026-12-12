@@ -19,8 +19,13 @@ import net.minecraft.world.level.chunk.Strategy;
  *
  * @param syncedSide the unlocked side length this chunk's live blocks currently reflect
  * @param spawnPending true if the chunk was mostly void when generated and still owes its initial animals
+ * @param post hidden positions the game would have post-processed when the chunk was finished: springs that start to
+ *     flow, plants that check their footing. Done when the position is revealed instead
+ * @param ticks hidden positions that had a block or fluid tick scheduled by world generation
  */
-public record ChunkStash(int syncedSide, boolean spawnPending, List<Section> sections, List<CompoundTag> blockEntities, List<CompoundTag> entities) {
+public record ChunkStash(
+	int syncedSide, boolean spawnPending, List<Section> sections, List<CompoundTag> blockEntities, List<CompoundTag> entities, List<Long> post, List<Long> ticks
+) {
 	public record Section(int index, PalettedContainer<BlockState> states) {
 	}
 
@@ -36,7 +41,9 @@ public record ChunkStash(int syncedSide, boolean spawnPending, List<Section> sec
 				Codec.BOOL.fieldOf("spawn_pending").forGetter(ChunkStash::spawnPending),
 				SECTION_CODEC.listOf().fieldOf("sections").forGetter(ChunkStash::sections),
 				CompoundTag.CODEC.listOf().fieldOf("block_entities").forGetter(ChunkStash::blockEntities),
-				CompoundTag.CODEC.listOf().fieldOf("entities").forGetter(ChunkStash::entities)
+				CompoundTag.CODEC.listOf().fieldOf("entities").forGetter(ChunkStash::entities),
+				Codec.LONG.listOf().optionalFieldOf("post", List.of()).forGetter(ChunkStash::post),
+				Codec.LONG.listOf().optionalFieldOf("ticks", List.of()).forGetter(ChunkStash::ticks)
 			)
 			.apply(i, ChunkStash::new)
 	);

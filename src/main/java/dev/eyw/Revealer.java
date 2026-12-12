@@ -28,6 +28,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.EntityBlock;
@@ -318,6 +319,45 @@ public final class Revealer {
 			}
 		}
 
+		// The wake-up the game gives fresh terrain: springs start to flow, plants check their footing.
+		List<Long> keptPost = new ArrayList<>();
+		for (long packed : stash.post()) {
+			BlockPos at = BlockPos.of(packed);
+			if (!region.contains(at.getX(), at.getZ())) {
+				keptPost.add(packed);
+				continue;
+			}
+			BlockState state = chunk.getBlockState(at);
+			FluidState fluid = state.getFluidState();
+			if (!fluid.isEmpty()) {
+				level.scheduleTick(at, fluid.getType(), fluid.getType().getTickDelay(level));
+			}
+			if (state.getBlock() instanceof LiquidBlock) {
+				level.scheduleTick(at, state.getBlock(), 1);
+			} else if (!state.isAir()) {
+				BlockState updated = Block.updateFromNeighbourShapes(state, level, at);
+				if (updated != state) {
+					level.setBlock(at, updated, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+				}
+			}
+		}
+		List<Long> keptTicks = new ArrayList<>();
+		for (long packed : stash.ticks()) {
+			BlockPos at = BlockPos.of(packed);
+			if (!region.contains(at.getX(), at.getZ())) {
+				keptTicks.add(packed);
+				continue;
+			}
+			BlockState state = chunk.getBlockState(at);
+			FluidState fluid = state.getFluidState();
+			if (!fluid.isEmpty()) {
+				level.scheduleTick(at, fluid.getType(), fluid.getType().getTickDelay(level));
+			}
+			if (!state.isAir()) {
+				level.scheduleTick(at, state.getBlock(), 1);
+			}
+		}
+
 		List<CompoundTag> keptEntities = new ArrayList<>();
 		List<CompoundTag> releasedEntities = new ArrayList<>();
 		for (CompoundTag tag : stash.entities()) {
@@ -345,7 +385,8 @@ public final class Revealer {
 		} else {
 			chunk.setAttached(
 				ChunkStash.TYPE,
-				new ChunkStash(snapshot.side(), stash.spawnPending(), stash.sections(), List.copyOf(keptBlockEntities), List.copyOf(keptEntities))
+				new ChunkStash(snapshot.side(), stash.spawnPending(), stash.sections(), List.copyOf(keptBlockEntities), List.copyOf(keptEntities),
+					List.copyOf(keptPost), List.copyOf(keptTicks))
 			);
 		}
 	}

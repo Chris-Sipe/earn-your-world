@@ -75,13 +75,19 @@ so each size contains the previous one.
 - The game test server reuses its world folder between runs. `cleanGameTestWorld` deletes it first; keep that dependency.
 - Revealed blocks are placed with `UPDATE_KNOWN_SHAPE | UPDATE_SKIP_ON_PLACE` so water does not flow and sand does not fall
   the moment terrain appears.
+- Because of that, nothing tells revealed blocks to react. What the game would have done when the chunk was finished
+  (post-processing marks and scheduled ticks: springs, bubble columns) is kept in `ChunkStash.post` and `ticks` and
+  done on reveal; liquid that had poured into a column gets neighbour updates after the terrain is written through it.
+- The game test world is flat. Anything that depends on real terrain (springs, ores, structures) needs `runServer`;
+  with no player online, `forceload add` around the centre is what makes chunks reach LIGHT and get carved.
 
 ## Not done yet
 
 - Candidate centres are scored without counting blocks, so the quick score can be higher than the full report for the final
   centre (121 against 110 on seed -777).
-- The requirements table is a first pass written from knowledge of the game, not from play. `husbandry/uh_oh` and
-  `adventure/spear_many_mobs` are not in it.
+- The requirements table has been checked against the game's advancement, spawn and recipe data, not against play.
+  A structure counts as enough for its loot: one warm ocean ruin in reach passes the sniffer advancements although each
+  suspicious sand has a 1 in 15 chance of an egg.
 - With easy start off the search still takes the nearest column with wood, which is usually a tree as well.
 - A full survival playthrough. Structure-dependent advancements (fortress, stronghold, monument, trial chambers, ancient city)
   have not been checked in play.
