@@ -17,6 +17,7 @@ Fabric mod, Minecraft 26.3, Java 25, Mojang names (the game is unobfuscated sinc
 | Find seeds with everything in reach | `/eyw scout <count>` on `runServer` (appends to `run/eyw-scout.tsv`, ~50 seeds/s, about 1 hit in 3,000), then `python scripts/verify_seeds.py run/eyw-scout.tsv --keep --jobs 8` (a real world per hit, ~10 s each at 8 jobs). `python scripts/sweep.py <rounds> <seeds per round>` does both in rounds |
 | Regenerate the lite datapack for a new game version | `python scripts/make_datapack.py <minecraft jar>` |
 | Release | bump `version` in `gradle.properties`, update `CHANGELOG.md`, push tag `v<version>` |
+| Try the ending | `/eyw finish` (earn all that is reachable), `/eyw home` (call only), `/eyw home tp`, `/eyw poem [again\|opened]` (preview, signs nothing), `/eyw home reset` (not after opening), `/eyw home open` (console, permanent) |
 
 Screenshots from the client test land in `build/run/clientGameTest/screenshots/`. Look at them after any change to carving, revealing or lighting.
 
@@ -62,6 +63,23 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
   mixin drops the vanilla advancement toast while the banner is on. Banner timing uses the wall clock, and the client game
   test runs ticks faster than real time, so screenshots catch banners mid-animation; that is not a bug.
 - `Runtime` holds an immutable snapshot of centre and size for generation worker threads. Everything else is server-thread only.
+  `Runtime.limiting()` is false once a world has been opened; everything that restricts the world (carving, border, spawn
+  mixins, leaf decay, growth) asks it rather than `Runtime.state(...) != null`.
+- `Homecoming` is the ending, kept per world in `EywState` (`stage`, `lectern_y`, `signatures`): NONE → CALLED when
+  `Feasibility` says nothing reachable is left (`check`, after every award and at server start) → RETURNED when a player
+  stands within 2 blocks of the first column → KEPT or OPENED when somebody signs. KEPT can still become OPENED; OPENED is
+  final. Opening publishes a snapshot whose side ramps outward each tick and then jumps to `Runtime.OPEN_SIDE`; the
+  ordinary `Revealer` does the revealing. The stage is saved before the ramp starts, so a server stopped mid-opening
+  finishes on its next start.
+- `HomeLectern` owns the lectern and its book (a real written book, marked in its custom data, rewritten whenever the
+  stage or the signatures change, re-placed every second if anything removed it). `PoemText` reads the poem from
+  `en_us.json` on the server so the book and the client's `PoemScreen` share one text.
+- With the mod, using the lectern sends `OpenPoem` and the client shows `client/PoemScreen`; it sends `SignPoem` only
+  when the name is entered, and the server runs the same checks as `/eyw sign`. `client/HomeBeam` draws the beam from
+  the stage and lectern position carried in `Status`.
+- `eyw:where_it_all_started` and `minecraft:nether/fast_travel` are "outside the count" (`Homecoming.outsideTheCount`):
+  no blocks, not in the totals shown, a section of their own in the list. `fast_travel` is still inside `Feasibility`'s
+  arithmetic, so the shipped seed list stays valid.
 
 Side length is `startSize + 2 * points` (`growEachSide`, the default), or `startSize + points` with it off. `Region.of` centres odd sizes and extends even sizes one block towards negative X/Z,
 so each size contains the previous one.
@@ -78,6 +96,10 @@ so each size contains the previous one.
 - Because of that, nothing tells revealed blocks to react. What the game would have done when the chunk was finished
   (post-processing marks and scheduled ticks: springs, bubble columns) is kept in `ChunkStash.post` and `ticks` and
   done on reveal; liquid that had poured into a column gets neighbour updates after the terrain is written through it.
+- Game tests share one world and one `EywState`. Ending tests use a detached `EywState` at the real centre, and must
+  never really open the shared world; the one opening scenario runs as the tail of the growth test for that reason.
+  Mock players stay in the player list after `discard()`, so move them far away first or they "arrive home" in a later test.
+- The client game test holds Space to hurry the poem. Space held with no screen open makes a creative player fly off.
 - The game test world is flat. Anything that depends on real terrain (springs, ores, structures) needs `runServer`;
   with no player online, `forceload add` around the centre is what makes chunks reach LIGHT and get carved.
 
@@ -95,6 +117,10 @@ so each size contains the previous one.
   server with a vanilla client has not been tried since the payloads and the second game rule were added.
 - Generation speed and memory have not been measured against vanilla.
 - The End is not affected.
+- The ending has been run by the client game test (call, return, poem, signing to keep) and opened on a real
+  `runServer` world from the console. Nobody has played to it, a vanilla client has not clicked the book's last page,
+  and signing "open" through the poem screen has only been done in preview.
+- The poem exists in English only. The lite datapack has no ending.
 - The lite datapack was tested from the server console (setup, growth, Nether border). It has not been tested with a real
   player earning advancements.
 - NeoForge build. Modrinth, CurseForge and Planet Minecraft listings (copy is in `docs/launch/`).

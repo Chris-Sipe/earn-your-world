@@ -22,5 +22,10 @@ First release, for Minecraft Java 26.3 on Fabric.
 - Sniffer advancements are only called possible when the warm ocean ruins in reach really hold eggs: one for the egg, snifflet and seed advancements, two for Two by Two.
 - The advancement requirements were checked against the game's data: frogs, netherite gear, turtles, llamas and the newer mobs are now accounted for, and Uh Oh and the spear advancement are included.
 - Water and lava that poured off the edge no longer hang in place, cut off from their source, when terrain is revealed through them.
+- An ending. When everything the world can reach is earned, a beam rises over the first block and a mission to return to it stays on screen until somebody does. A lectern there, which cannot be broken, plays a short poem ending in a choice you sign your name to: keep the world as it is, or let the edge go and reveal the rest as ordinary Minecraft. Keeping can be changed later; opening cannot.
+- The ending belongs to the world: one return and one choice for everyone in it, and the book keeps every signature.
+- Where It All Started and Subspace Bubble have a section of their own at the bottom of the list, outside the count. Subspace Bubble can be earned once the world is opened.
+- Players without the mod get a column of sparks for the beam and the poem as a written book with the two choices on its last page.
+- `/eyw finish`, `/eyw home`, `/eyw home tp`, `/eyw home reset` and `/eyw poem` for trying the ending out.
 
 Known limits: leaving the Nether through a portal far from the centre can put you outside the revealed area.

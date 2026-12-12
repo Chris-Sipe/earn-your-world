@@ -46,7 +46,8 @@ The mod picks a centre the run can be finished from, then a starting column you 
 **Leave the seed box empty and every advancement is in reach.** A centre with everything close enough exists on
 roughly one seed in three thousand, so the mod ships a list of seeds where one was found and then checked in a real
 world. A new world made without typing a seed gets one of those, starting at that centre. The one exception on every
-seed is Subspace Bubble (travel 7 km through the Nether): a finished world is not wide enough for it.
+seed is Subspace Bubble (travel 7 km through the Nether): a finished world is not wide enough for it. It waits for
+[the ending](#the-ending).
 
 If you type a seed, it is used as typed and the mod does the best it can with it, as described next. Some advancements
 will then usually be off the map; the list (key J) and `/eyw feasibility` say which. Set `verifiedSeeds` to `false`
@@ -78,6 +79,27 @@ The choice is read once, when the world is created.
 - Blocks you place out in the void are kept when terrain is revealed around them.
 - Revealed water and lava stay still until something disturbs them.
 
+## The ending
+
+When every advancement this world can reach has been earned, a beam of light rises over the block you started on and a
+mission pins itself to the screen: **return to your first block**. It cannot be unpinned. It goes when somebody gets
+there.
+
+A lectern stands on that block from then on. It cannot be broken and its book cannot be taken. Using it plays a short
+poem that stops on two lines, and you pick one and sign your name:
+
+- **Keep this world your own.** Nothing changes. The world stays the size you earned.
+- **Let the edge go.** The border is removed and the rest of the world is revealed, outward from the lectern. From
+  then on it is ordinary Minecraft, and Subspace Bubble can finally be earned. This cannot be undone.
+
+Keeping is never final: the book stays, and anyone can come back and sign the other way. The choice belongs to the
+world, not to a player. On a server the first player home completes the return for everyone, any player at the lectern
+may sign, and the book keeps every signature.
+
+The two advancements of the ending, Where It All Started and Subspace Bubble, sit in a section of their own at the
+bottom of the list and are not part of the count. Players without the mod see a column of sparks in place of the beam
+and read the poem as a written book whose last page has the two lines to click.
+
 ## Can this world be finished?
 
 `/eyw feasibility` answers that for the world you are in. For each advancement it works out the smallest world that
@@ -101,6 +123,20 @@ The rules live in `eyw/requirements.json` inside the jar. Mob drops, trades, luc
 | `/eyw probe <x> <z>` | operators | Report what is in a column |
 | `/eyw feasibility` | operators | Which advancements this world can reach, and what blocks the rest |
 | `/eyw feasibility detail` | operators | The same, plus every reachable advancement with the world size it needs |
+| `/eyw sign keep`, `/eyw sign open` | anyone, standing at the lectern | What the last page of the lectern's book runs |
+
+For trying out the ending without playing a whole world (operators; `/eyw status` shows how far the ending has got):
+
+| Command | What |
+|---|---|
+| `/eyw finish` | Gives you every advancement this world can reach, which sends the call home |
+| `/eyw home` | Sends the call home without earning anything |
+| `/eyw home tp` | Takes you to the first block |
+| `/eyw home reset` | Back to before the call: beam, mission, lectern and signatures are removed. Refused once the world has been opened |
+| `/eyw poem`, `/eyw poem again`, `/eyw poem opened` | Plays the poem as a preview. Choosing and signing in a preview changes nothing |
+| `/eyw home open` | Opens the world from the server console, signed "the console". Owners only. Cannot be undone |
+
+Copy the save before choosing "Let the edge go" in a world you care about.
 
 ## On screen
 
