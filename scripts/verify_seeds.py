@@ -101,13 +101,17 @@ def check(seed, folder):
     if "on the verified list" not in log or not count or not start:
         # Keep the output: this is a failed run, not a verdict on the seed.
         (RUN / f"verify-failed-{seed}.log").write_text(log, encoding="utf-8")
-        return False, "world was not created as expected"
+        return None, "world was not created as expected"
     missing = set()
-    for found in re.finditer(r"Out of reach: (.*?) \(", log):
-        missing.update(found.group(1).split(", "))
+    reasons = []
+    for found in re.finditer(r"Out of reach: (.*?) \((.*)\)\s*$", log, re.MULTILINE):
+        names = set(found.group(1).split(", "))
+        missing.update(names)
+        if names - ALLOWED_MISSING:
+            reasons.append(f"{len(names)} for want of {found.group(2)}")
     extra = sorted(missing - ALLOWED_MISSING)
     summary = f"{count.group(1)}/{count.group(2)} at x={start.group(1)}, z={start.group(2)}"
-    return not extra, summary + (" missing " + ", ".join(extra) if extra else "")
+    return not extra, summary + (" missing " + ", ".join(extra) + " | " + "; ".join(reasons) if extra else "")
 
 
 def main():
@@ -150,8 +154,11 @@ def main():
                 return
             try:
                 ok, summary = check(candidate[0], folder)
+                if ok is None:
+                    # The server never got as far as a verdict (a build hiccup, a port still closing): once more.
+                    ok, summary = check(candidate[0], folder)
             except Exception as error:  # one broken run must not end the sweep
-                ok, summary = False, f"check failed: {error}"
+                ok, summary = None, f"check failed: {error}"
             with lock:
                 done[0] += 1
                 print(f"[{done[0]}/{len(todo)}] {candidate[0]}: {'kept' if ok else 'dropped'} ({summary})", flush=True)
