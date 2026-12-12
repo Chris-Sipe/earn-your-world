@@ -91,6 +91,100 @@ public class HomecomingGameTest {
 		helper.succeed();
 	}
 
+	/** The lectern can be used from further away than "arriving" reaches, so signing has to count as having come home. */
+	@GameTest
+	public void signingBeforeArrivingStillCountsAsTheReturn(final GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		EywState state = detached(server);
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		AdvancementHolder home = server.getAdvancements().get(Homecoming.ADVANCEMENT);
+		Homecoming.call(server, state);
+		net.minecraft.core.BlockPos at = Homecoming.home(server, state);
+		player.teleportTo(server.overworld(), at.getX() + 4.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
+		helper.assertTrue(!player.getAdvancements().getOrStartProgress(home).isDone(), "four blocks away is not yet home");
+		helper.assertTrue(Homecoming.sign(server, state, player, false, "Ada") == null, "four blocks away is close enough to sign");
+		helper.assertTrue(player.getAdvancements().getOrStartProgress(home).isDone(), "whoever signs has come home, and should hold the advancement");
+
+		dev.eyw.HomeLectern.remove(server.overworld(), state);
+		leave(server, player);
+		helper.succeed();
+	}
+
+	/** One player, or one forged client, must not be able to fill the book and the save without end. */
+	@GameTest
+	public void signaturesCannotPileUp(final GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		EywState state = detached(server);
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		Homecoming.call(server, state);
+		net.minecraft.core.BlockPos at = Homecoming.home(server, state);
+		player.teleportTo(server.overworld(), at.getX() + 1.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
+
+		helper.assertTrue(Homecoming.signFromScreen(server, state, player, new dev.eyw.net.Payloads.SignPoem(false, "Ada")) == null, "the first signature is taken");
+		Homecoming.Refusal again = Homecoming.signFromScreen(server, state, player, new dev.eyw.net.Payloads.SignPoem(false, "Bea"));
+		helper.assertTrue(again == Homecoming.Refusal.TOO_SOON && state.signatures().size() == 1, "a second signature in the same moment is refused, got " + again);
+
+		helper.assertTrue(Homecoming.sign(server, state, player, false, "Ada") == null && state.signatures().size() == 1, "the same name keeping twice in a row is written once");
+		for (int i = 0; i < 200; i++) {
+			Homecoming.sign(server, state, player, false, "Name " + i);
+		}
+		helper.assertTrue(state.signatures().size() == Homecoming.MAX_SIGNATURES, "the book holds " + Homecoming.MAX_SIGNATURES + " signatures at most, but has " + state.signatures().size());
+		helper.assertTrue(state.signatures().getFirst().name().equals("Ada"), "and the first to sign stays first");
+
+		dev.eyw.HomeLectern.remove(server.overworld(), state);
+		leave(server, player);
+		helper.succeed();
+	}
+
+	/** A player without the mod who joins after the call has no beam and no mission, so the join has to tell them. */
+	@GameTest
+	public void latecomersAreToldOfTheCall(final GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		EywState state = detached(server);
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		helper.assertTrue(!Homecoming.greet(server, state, player), "before the call there is nothing to tell");
+		Homecoming.call(server, state);
+		helper.assertTrue(Homecoming.greet(server, state, player), "a player without the mod who joins after the call is told of it");
+		state.setStage(EywState.Stage.KEPT);
+		helper.assertTrue(!Homecoming.greet(server, state, player), "and not once somebody has answered it");
+		helper.assertTrue(player.getAdvancements().getOrStartProgress(server.getAdvancements().get(Homecoming.ADVANCEMENT)).isDone(), "but is given the world's return");
+
+		dev.eyw.HomeLectern.remove(server.overworld(), state);
+		leave(server, player);
+		helper.succeed();
+	}
+
+	/** The name in the book is free text. The server log has to say whose hand wrote it. */
+	@GameTest
+	public void theLogNamesTheAccountThatSigned(final GameTestHelper helper) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		String who = Homecoming.signer(player, "Notch");
+		helper.assertTrue(who.contains("Notch") && who.contains(player.getName().getString()) && who.contains(player.getUUID().toString()), "got '" + who + "'");
+		leave(helper.getLevel().getServer(), player);
+		helper.succeed();
+	}
+
+	/** If a copy of the book ever gets out, putting it on another lectern must not make a second untouchable one. */
+	@GameTest
+	public void aCopyOfTheBookMakesNoSecondLectern(final GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		net.minecraft.server.level.ServerLevel overworld = server.overworld();
+		EywState state = detached(server);
+		Homecoming.call(server, state);
+		net.minecraft.core.BlockPos pos = Homecoming.home(server, state);
+		net.minecraft.core.BlockPos other = pos.offset(3, 0, 0);
+		overworld.setBlock(other, net.minecraft.world.level.block.Blocks.LECTERN.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL);
+		net.minecraft.world.level.block.entity.LecternBlockEntity copy = (net.minecraft.world.level.block.entity.LecternBlockEntity)overworld.getBlockEntity(other);
+		copy.setBook(dev.eyw.HomeLectern.book(state));
+		helper.assertTrue(dev.eyw.HomeLectern.is(overworld, state, pos), "the lectern on the first block is the one");
+		helper.assertTrue(!dev.eyw.HomeLectern.is(overworld, state, other), "a lectern elsewhere holding a copy is an ordinary lectern");
+
+		copy.clearContent();
+		overworld.setBlock(other, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL);
+		dev.eyw.HomeLectern.remove(overworld, state);
+		helper.succeed();
+	}
+
 	static EywState detached(final MinecraftServer server) {
 		EywState real = Runtime.state(server);
 		EywState state = new EywState();
@@ -158,7 +252,7 @@ public class HomecomingGameTest {
 		Homecoming.call(server, state);
 		helper.assertTrue(state.lecternY() == top, "the lectern should stand on top of the first column, expected y " + top + " but was " + state.lecternY());
 		helper.assertTrue(hasTheBook(overworld, pos), "a lectern holding the book should stand on the first column");
-		helper.assertTrue(dev.eyw.HomeLectern.is(overworld, pos) && !dev.eyw.HomeLectern.is(overworld, pos.above()), "only that block is the lectern");
+		helper.assertTrue(dev.eyw.HomeLectern.is(overworld, state, pos) && !dev.eyw.HomeLectern.is(overworld, state, pos.above()), "only that block is the lectern");
 
 		java.util.List<String> commands = commands(dev.eyw.HomeLectern.book(state));
 		helper.assertTrue(commands.contains("/eyw sign keep") && commands.contains("/eyw sign open"), "the book should offer both choices, found " + commands);
@@ -176,7 +270,10 @@ public class HomecomingGameTest {
 
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+		// Breaking is refused through the world's own state, which this test's detached one stands in for.
+		Runtime.state(server).setLecternY(pos.getY());
 		player.gameMode.destroyBlock(pos);
+		Runtime.state(server).setLecternY(Integer.MIN_VALUE);
 		helper.assertTrue(hasTheBook(overworld, pos), "a player should not be able to break the lectern");
 		net.minecraft.world.level.block.entity.LecternBlockEntity lectern = (net.minecraft.world.level.block.entity.LecternBlockEntity)overworld.getBlockEntity(pos);
 		lectern.createMenu(1, player.getInventory(), player).clickMenuButton(player, 3);

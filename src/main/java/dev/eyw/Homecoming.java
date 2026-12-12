@@ -44,10 +44,18 @@ public final class Homecoming {
 	/** Side the moving edge has reached, or -1 when no world is opening. Not saved: a restart opens the rest at once. */
 	private static int ring = -1;
 
+	/** Signatures the book keeps. Past this, keeping is still accepted and no longer written; opening always is. */
+	public static final int MAX_SIGNATURES = 64;
+	/** Ticks a player waits between signatures sent from the poem screen, which no command throttle covers. */
+	private static final int SIGN_COOLDOWN_TICKS = 20;
+	private static final Component CALL_LINE = Component.translatableWithFallback("eyw.home.call", "Everything this world holds is yours. Return to your first block.");
+	private static final java.util.Map<java.util.UUID, Integer> lastSigned = new java.util.HashMap<>();
+
 	public enum Refusal {
 		NOT_CALLED("Nothing has called you here yet."),
 		TOO_FAR("You have to be at the lectern on your first block to sign."),
-		ALREADY_OPEN("This world is already open.");
+		ALREADY_OPEN("This world is already open."),
+		TOO_SOON("You signed a moment ago.");
 
 		public final String message;
 
@@ -59,10 +67,33 @@ public final class Homecoming {
 	public static void register() {
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			EywState state = Runtime.state(server);
-			if (state != null && state.stage().compareTo(EywState.Stage.RETURNED) >= 0) {
-				grant(server, handler.getPlayer());
+			if (state != null) {
+				greet(server, state, handler.getPlayer());
 			}
 		});
+	}
+
+	/**
+	 * Brings a joining player up to date with an ending that moved on without them: the world's return is theirs too,
+	 * and a player without the mod, who has no pinned mission, is told of a call nobody has answered yet.
+	 *
+	 * @return whether they were told of the call
+	 */
+	public static boolean greet(final MinecraftServer server, final EywState state, final ServerPlayer player) {
+		if (state.stage().compareTo(EywState.Stage.RETURNED) >= 0) {
+			grant(server, player);
+			return false;
+		}
+		if (state.stage() != EywState.Stage.CALLED || Sync.hasMod(player)) {
+			return false;
+		}
+		player.sendSystemMessage(CALL_LINE);
+		return true;
+	}
+
+	/** Who signed, for the server log: the name in the book is whatever was typed, so the account is written beside it. */
+	public static String signer(final ServerPlayer player, final String name) {
+		return name + " (account " + player.getName().getString() + ", " + player.getUUID() + ")";
 	}
 
 	/** What the world still has to earn before the call: reachable, known to the table, and not one of the Way Home entries. */
@@ -103,10 +134,9 @@ public final class Homecoming {
 		state.setStage(EywState.Stage.CALLED);
 		HomeLectern.place(server.overworld(), state);
 		Effects.called(server);
-		Component line = Component.translatableWithFallback("eyw.home.call", "Everything this world holds is yours. Return to your first block.");
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (!Sync.hasMod(player)) {
-				player.sendSystemMessage(line);
+				player.sendSystemMessage(CALL_LINE);
 			}
 		}
 		EarnYourWorld.LOGGER.info("The world is finished; the call home has gone out");
@@ -139,7 +169,13 @@ public final class Homecoming {
 	public static @org.jspecify.annotations.Nullable Refusal signFromScreen(
 		final MinecraftServer server, final @org.jspecify.annotations.Nullable EywState state, final ServerPlayer player, final dev.eyw.net.Payloads.SignPoem signed
 	) {
-		Refusal refusal = state == null ? Refusal.NOT_CALLED : sign(server, state, player, signed.open(), signed.name());
+		Integer last = lastSigned.get(player.getUUID());
+		Refusal refusal = state == null ? Refusal.NOT_CALLED
+			: last != null && server.getTickCount() - last < SIGN_COOLDOWN_TICKS && server.getTickCount() >= last ? Refusal.TOO_SOON
+			: sign(server, state, player, signed.open(), signed.name());
+		if (refusal == null) {
+			lastSigned.put(player.getUUID(), server.getTickCount());
+		}
 		if (refusal != null) {
 			player.sendSystemMessage(Component.literal(refusal.message).withStyle(net.minecraft.ChatFormatting.RED));
 		}
@@ -176,13 +212,20 @@ public final class Homecoming {
 			return Refusal.TOO_FAR;
 		}
 		String name = cleanName(typedName, player.getName().getString());
+		// The lectern can be reached from further off than "standing by it". Whoever signs has come home.
+		arrive(server, state, player.getName().getString());
 		if (open) {
+			EarnYourWorld.LOGGER.info("{} is opening the world", signer(player, name));
 			open(server, state, name);
 		} else {
-			state.addSignature(new EywState.Signature(name, java.time.LocalDate.now().toString(), false));
+			List<EywState.Signature> signed = state.signatures();
+			boolean repeat = !signed.isEmpty() && !signed.getLast().open() && signed.getLast().name().equals(name);
+			if (!repeat && signed.size() < MAX_SIGNATURES) {
+				state.addSignature(new EywState.Signature(name, java.time.LocalDate.now().toString(), false));
+			}
 			state.setStage(EywState.Stage.KEPT);
 			HomeLectern.ensure(server.overworld(), state);
-			EarnYourWorld.LOGGER.info("{} signed to keep the world as it is", name);
+			EarnYourWorld.LOGGER.info("{} signed to keep the world as it is", signer(player, name));
 			Sync.sendStatusToAll(server);
 		}
 		return null;
@@ -197,6 +240,8 @@ public final class Homecoming {
 			state.setStage(EywState.Stage.CALLED);
 			HomeLectern.place(server.overworld(), state);
 		}
+		// Opened from the console, nobody walked back; the return still belongs to the world.
+		arrive(server, state, name);
 		state.addSignature(new EywState.Signature(name, java.time.LocalDate.now().toString(), true));
 		state.setStage(EywState.Stage.OPENED);
 		HomeLectern.ensure(server.overworld(), state);
@@ -230,6 +275,7 @@ public final class Homecoming {
 
 	public static void clear() {
 		ring = -1;
+		lastSigned.clear();
 	}
 
 	/** A name fit to write in the book: no formatting codes or line breaks, at most 32 letters, never empty. */
@@ -250,6 +296,19 @@ public final class Homecoming {
 		return name.isEmpty() ? fallback : name;
 	}
 
+	/** The call has been answered: the return is the world's, so everyone online is given it. Only acts on a called world. */
+	private static void arrive(final MinecraftServer server, final EywState state, final String who) {
+		if (state.stage() != EywState.Stage.CALLED) {
+			return;
+		}
+		state.setStage(EywState.Stage.RETURNED);
+		HomeLectern.ensure(server.overworld(), state);
+		for (ServerPlayer each : server.getPlayerList().getPlayers()) {
+			grant(server, each);
+		}
+		EarnYourWorld.LOGGER.info("{} returned to where it all started", who);
+	}
+
 	/** The first player to stand by the first column completes the return for the whole world. */
 	public static void lookForArrival(final MinecraftServer server, final EywState state) {
 		if (state.stage() != EywState.Stage.CALLED) {
@@ -259,12 +318,7 @@ public final class Homecoming {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (player.level().dimension() == Level.OVERWORLD && !player.isSpectator()
 				&& Math.abs(player.getX() - (state.centerX() + 0.5)) <= reach && Math.abs(player.getZ() - (state.centerZ() + 0.5)) <= reach) {
-				state.setStage(EywState.Stage.RETURNED);
-				HomeLectern.ensure(server.overworld(), state);
-				for (ServerPlayer each : server.getPlayerList().getPlayers()) {
-					grant(server, each);
-				}
-				EarnYourWorld.LOGGER.info("{} returned to where it all started", player.getName().getString());
+				arrive(server, state, player.getName().getString());
 				Sync.sendStatusToAll(server);
 				return;
 			}

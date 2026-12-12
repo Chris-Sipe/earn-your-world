@@ -109,7 +109,14 @@ public final class HomeLectern {
 
 	/** Whether this block is the lectern of the ending, told by the book it holds. */
 	public static boolean is(final ServerLevel level, final BlockPos pos) {
-		return level.dimension() == Level.OVERWORLD && level.getBlockEntity(pos) instanceof LecternBlockEntity lectern && isTheBook(lectern.getBook());
+		EywState state = Runtime.state(level.getServer());
+		return state != null && is(level, state, pos);
+	}
+
+	/** The place decides as well as the book: a copy of the book on some other lectern is only a book on a lectern. */
+	public static boolean is(final ServerLevel level, final EywState state, final BlockPos pos) {
+		return level.dimension() == Level.OVERWORLD && pos.getX() == state.centerX() && pos.getY() == state.lecternY() && pos.getZ() == state.centerZ()
+			&& level.getBlockEntity(pos) instanceof LecternBlockEntity lectern && isTheBook(lectern.getBook());
 	}
 
 	public static boolean isTheBook(final ItemStack stack) {

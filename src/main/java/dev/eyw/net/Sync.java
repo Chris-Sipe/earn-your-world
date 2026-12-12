@@ -129,7 +129,7 @@ public final class Sync {
 	/** One criterion of an advancement was met. Shows a progress banner when the advancement has several steps left. */
 	public static void criterionDone(final ServerPlayer player, final AdvancementHolder holder) {
 		DisplayInfo display = holder.value().display().orElse(null);
-		if (display == null || !hasMod(player) || Runtime.state(player.level().getServer()) == null) {
+		if (display == null || !hasMod(player) || Runtime.state(player.level().getServer()) == null || !Runtime.limiting()) {
 			return;
 		}
 		AdvancementProgress progress = player.getAdvancements().getOrStartProgress(holder);

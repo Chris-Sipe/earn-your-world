@@ -134,7 +134,7 @@ For trying out the ending without playing a whole world (operators; `/eyw status
 | `/eyw home tp` | Takes you to the first block |
 | `/eyw home reset` | Back to before the call: beam, mission, lectern and signatures are removed. Refused once the world has been opened |
 | `/eyw poem`, `/eyw poem again`, `/eyw poem opened` | Plays the poem as a preview. Choosing and signing in a preview changes nothing |
-| `/eyw home open` | Opens the world from the server console, signed "the console". Owners only. Cannot be undone |
+| `/eyw home open` | Opens the world from anywhere, signed with the name of whoever ran it ("Server" from the console). Owners only. Cannot be undone |
 
 Copy the save before choosing "Let the edge go" in a world you care about.
 
