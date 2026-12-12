@@ -98,6 +98,14 @@ public final class Effects {
 		}
 	}
 
+	/** The call home: a bell and a beacon, heard by everyone wherever they are. */
+	public static void called(final MinecraftServer server) {
+		int now = server.getTickCount();
+		toAll(server, SoundEvents.BEACON_ACTIVATE, 1.6F, 0.8F);
+		toAll(server, SoundEvents.BELL_BLOCK, 2.0F, 0.7F);
+		queue.add(new Later(now + 30, () -> toAll(server, SoundEvents.BELL_RESONATE, 1.5F, 1.0F)));
+	}
+
 	private static void toAll(final MinecraftServer server, final SoundEvent sound, final float volume, final float pitch) {
 		Holder<SoundEvent> holder = BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound);
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {

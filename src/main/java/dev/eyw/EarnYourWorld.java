@@ -28,7 +28,11 @@ public class EarnYourWorld implements ModInitializer {
 				Runtime.publish(level.getDataStorage().get(EywState.TYPE));
 			}
 		});
-		ServerLifecycleEvents.SERVER_STARTED.register(Sync::prepare);
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			Sync.prepare(server);
+			// A world that was finished before the ending existed gets its call now.
+			Homecoming.check(server);
+		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			Runtime.clear();
 			Revealer.clear();
@@ -40,6 +44,8 @@ public class EarnYourWorld implements ModInitializer {
 		ServerTickEvents.END_LEVEL_TICK.register(Revealer::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Border::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Effects::tick);
+		ServerTickEvents.END_SERVER_TICK.register(Homecoming::tick);
+		Homecoming.register();
 		LeafDecay.register();
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> EywCommand.register(dispatcher));
 	}

@@ -64,6 +64,60 @@ public class HomecomingGameTest {
 		helper.succeed();
 	}
 
+	/** A state of its own at the real centre: the shared world's own record of advancements cannot be un-earned. */
+	static EywState detached(final MinecraftServer server) {
+		EywState real = Runtime.state(server);
+		EywState state = new EywState();
+		state.activate(real.centerX(), real.centerZ());
+		return state;
+	}
+
+	@GameTest
+	public void theCallAndTheReturn(final GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		EywState state = detached(server);
+		Feasibility.Report report = dev.eyw.net.Sync.report(server);
+		java.util.List<net.minecraft.resources.Identifier> waiting = Homecoming.waiting(report, state);
+		helper.assertTrue(waiting.size() > 10, "a new world should have plenty left to earn, found " + waiting.size());
+		helper.assertTrue(!waiting.contains(Homecoming.LAST) && !waiting.contains(Homecoming.ADVANCEMENT), "the Way Home entries never hold the call back");
+
+		for (net.minecraft.resources.Identifier id : waiting.subList(1, waiting.size())) {
+			state.markAwarded(id);
+		}
+		Homecoming.check(server, state, report);
+		helper.assertTrue(state.stage() == EywState.Stage.NONE, "one advancement short, nothing should happen");
+		// The same path a world takes that was finished before the ending existed: everything earned, stage still NONE.
+		state.markAwarded(waiting.getFirst());
+		Homecoming.check(server, state, report);
+		helper.assertTrue(state.stage() == EywState.Stage.CALLED, "the last reachable advancement should send the call");
+		Homecoming.check(server, state, report);
+		helper.assertTrue(state.stage() == EywState.Stage.CALLED, "checking again should change nothing");
+
+		// An advancement the table does not know about (another mod, a datapack) must not hold the ending back.
+		net.minecraft.resources.Identifier foreign = net.minecraft.resources.Identifier.fromNamespaceAndPath("other", "thing");
+		java.util.List<Feasibility.Entry> entries = new java.util.ArrayList<>(report.entries());
+		entries.add(new Feasibility.Entry(foreign, 1, new Feasibility.Need(0, ""), 1));
+		Feasibility.Report withForeign = new Feasibility.Report(report.centerX(), report.centerZ(), report.maxSide(), report.finalSide(), entries, java.util.List.of(foreign));
+		helper.assertTrue(Homecoming.finished(withForeign, state), "an unknown advancement should not count as unfinished");
+
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		AdvancementHolder home = server.getAdvancements().get(Homecoming.ADVANCEMENT);
+		net.minecraft.core.BlockPos lectern = Homecoming.home(server, state);
+		player.teleportTo(server.overworld(), state.centerX() + 10.5, lectern.getY(), state.centerZ() + 0.5, java.util.Set.of(), 0, 0, false);
+		Homecoming.lookForArrival(server, state);
+		helper.assertTrue(state.stage() == EywState.Stage.CALLED, "ten blocks away is not home");
+		player.teleportTo(server.overworld(), state.centerX() + Homecoming.RETURN_RADIUS + 0.5, lectern.getY() + 40, state.centerZ() + 0.5, java.util.Set.of(), 0, 0, false);
+		Homecoming.lookForArrival(server, state);
+		helper.assertTrue(state.stage() == EywState.Stage.RETURNED, "standing by the first column, at any height, is home");
+		helper.assertTrue(player.getAdvancements().getOrStartProgress(home).isDone(), "returning should earn the advancement");
+
+		Homecoming.reset(server, state);
+		helper.assertTrue(state.stage() == EywState.Stage.NONE, "reset should go back to before the call");
+		helper.assertTrue(!player.getAdvancements().getOrStartProgress(home).isDone(), "reset should take the advancement back");
+		player.discard();
+		helper.succeed();
+	}
+
 	static void complete(final ServerPlayer player, final AdvancementHolder holder) {
 		for (String criterion : holder.value().criteria().keySet()) {
 			player.getAdvancements().award(holder, criterion);

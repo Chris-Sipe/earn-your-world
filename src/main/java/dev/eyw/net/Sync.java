@@ -56,6 +56,15 @@ public final class Sync {
 		}
 	}
 
+	/** The report for the running world, worked out now if nobody has needed it yet. */
+	public static Feasibility.Report report(final MinecraftServer server) {
+		EywState state = Runtime.state(server);
+		if (report == null && state != null) {
+			report = Feasibility.analyse(server, state.centerX(), state.centerZ());
+		}
+		return report;
+	}
+
 	/** True when this player's client shows banners itself, so chat lines about growth would only repeat them. */
 	public static boolean hasMod(final ServerPlayer player) {
 		return ServerPlayNetworking.canSend(player, Payloads.Banner.TYPE);

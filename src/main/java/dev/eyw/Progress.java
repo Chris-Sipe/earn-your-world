@@ -44,6 +44,7 @@ public final class Progress {
 			EarnYourWorld.LOGGER.info("{} earned {}: +{} ({}), world is now {} wide", player.getName().getString(), holder.id(), blocks, tier, side);
 		}
 		Sync.advancementDone(server, player, holder, display, blocks, side);
+		Homecoming.check(server);
 	}
 
 	/** Blocks awarded for an advancement. Hidden ones use their own tier whatever their frame. */

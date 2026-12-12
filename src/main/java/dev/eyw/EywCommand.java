@@ -61,6 +61,18 @@ public final class EywCommand {
 						)
 				)
 				.then(
+					Commands.literal("finish")
+						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.executes(c -> finish(c.getSource()))
+				)
+				.then(
+					Commands.literal("home")
+						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.executes(c -> home(c.getSource()))
+						.then(Commands.literal("tp").executes(c -> homeTp(c.getSource())))
+						.then(Commands.literal("reset").executes(c -> homeReset(c.getSource())))
+				)
+				.then(
 					Commands.literal("set")
 						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 						.then(
@@ -169,11 +181,92 @@ public final class EywCommand {
 		source.sendSuccess(
 			() -> Component.literal(
 				"Size " + EywConfig.get().sizeFor(state.points()) + " (" + side + "×" + side + ") around x=" + state.centerX() + ", z=" + state.centerZ()
-					+ ". " + state.points() + " blocks earned from " + state.awardedCount() + " advancements."
+					+ ". " + state.points() + " blocks earned from " + state.awardedCount() + " advancements. Ending: " + ending(state.stage()) + "."
 			),
 			false
 		);
 		return side;
+	}
+
+	private static String ending(final EywState.Stage stage) {
+		return switch (stage) {
+			case NONE -> "not called";
+			case CALLED -> "called";
+			case RETURNED -> "returned";
+			case KEPT -> "kept";
+			case OPENED -> "opened";
+		};
+	}
+
+	private static @org.jspecify.annotations.Nullable EywState stateOrFail(final CommandSourceStack source) {
+		EywState state = Runtime.state(source.getServer());
+		if (state == null) {
+			source.sendFailure(Component.literal("This world was not created with Earn Your World."));
+		}
+		return state;
+	}
+
+	/** For testing the ending: earns everything this world can reach, exactly as play would. */
+	private static int finish(final CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		EywState state = stateOrFail(source);
+		if (state == null) {
+			return 0;
+		}
+		net.minecraft.server.level.ServerPlayer player = source.getPlayerOrException();
+		java.util.List<net.minecraft.resources.Identifier> waiting = Homecoming.waiting(dev.eyw.net.Sync.report(source.getServer()), state);
+		for (net.minecraft.resources.Identifier id : waiting) {
+			net.minecraft.advancements.AdvancementHolder holder = source.getServer().getAdvancements().get(id);
+			if (holder != null) {
+				for (String criterion : java.util.List.copyOf(holder.value().criteria().keySet())) {
+					player.getAdvancements().award(holder, criterion);
+				}
+			}
+		}
+		// Advancements another player already earned for the world are done; if nothing was left, send the call anyway.
+		Homecoming.check(source.getServer());
+		source.sendSuccess(() -> Component.literal("Earned " + waiting.size() + " advancements. Ending: " + ending(state.stage()) + "."), true);
+		return waiting.size();
+	}
+
+	private static int home(final CommandSourceStack source) {
+		EywState state = stateOrFail(source);
+		if (state == null) {
+			return 0;
+		}
+		if (state.stage() != EywState.Stage.NONE) {
+			source.sendFailure(Component.literal("The call has already gone out. Ending: " + ending(state.stage()) + "."));
+			return 0;
+		}
+		Homecoming.call(source.getServer(), state);
+		BlockPos at = Homecoming.home(source.getServer(), state);
+		source.sendSuccess(() -> Component.literal("The call home has gone out. The lectern is at " + at.toShortString() + "."), true);
+		return 1;
+	}
+
+	private static int homeTp(final CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		EywState state = stateOrFail(source);
+		if (state == null) {
+			return 0;
+		}
+		BlockPos at = Homecoming.home(source.getServer(), state);
+		net.minecraft.server.level.ServerPlayer player = source.getPlayerOrException();
+		player.teleportTo(source.getServer().overworld(), at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5, java.util.Set.of(), player.getYRot(), player.getXRot(), false);
+		return 1;
+	}
+
+	private static int homeReset(final CommandSourceStack source) {
+		EywState state = stateOrFail(source);
+		if (state == null) {
+			return 0;
+		}
+		try {
+			Homecoming.reset(source.getServer(), state);
+		} catch (IllegalStateException refused) {
+			source.sendFailure(Component.literal(refused.getMessage()));
+			return 0;
+		}
+		source.sendSuccess(() -> Component.literal("The ending has been put back to before the call."), true);
+		return 1;
 	}
 
 	private static int change(final CommandSourceStack source, final int blocks, final boolean relative) {
