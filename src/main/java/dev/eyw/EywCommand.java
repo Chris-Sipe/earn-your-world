@@ -79,6 +79,14 @@ public final class EywCommand {
 						)
 				)
 				.then(
+					// The poem screen as a preview, for looking at: whatever is chosen and signed in it changes nothing.
+					Commands.literal("poem")
+						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.executes(c -> poem(c.getSource(), dev.eyw.EywState.Stage.CALLED))
+						.then(Commands.literal("again").executes(c -> poem(c.getSource(), dev.eyw.EywState.Stage.KEPT)))
+						.then(Commands.literal("opened").executes(c -> poem(c.getSource(), dev.eyw.EywState.Stage.OPENED)))
+				)
+				.then(
 					// What the last page of the lectern's book runs. Anyone may, but only standing at the lectern.
 					Commands.literal("sign")
 						.then(Commands.literal("keep").executes(c -> sign(c.getSource(), false)))
@@ -277,6 +285,19 @@ public final class EywCommand {
 		}
 		Homecoming.open(source.getServer(), state, source.getTextName());
 		source.sendSuccess(() -> Component.literal("The world is opening."), true);
+		return 1;
+	}
+
+	private static int poem(final CommandSourceStack source, final dev.eyw.EywState.Stage stage) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		net.minecraft.server.level.ServerPlayer player = source.getPlayerOrException();
+		if (!Homecoming.hasPoemScreen(player)) {
+			source.sendFailure(Component.literal("The poem screen needs the mod on your own game. The book on the lectern holds the same words."));
+			return 0;
+		}
+		// The later readings show who signed; a preview has nobody, so it borrows the reader's name.
+		java.util.List<String> signatures = stage == dev.eyw.EywState.Stage.CALLED ? java.util.List.of()
+			: java.util.List.of("— " + player.getName().getString() + ", " + java.time.LocalDate.now() + ", " + (stage == dev.eyw.EywState.Stage.OPENED ? "opened" : "kept"));
+		Homecoming.showPoem(player, true, stage, signatures);
 		return 1;
 	}
 

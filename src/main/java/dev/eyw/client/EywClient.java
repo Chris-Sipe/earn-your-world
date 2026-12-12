@@ -30,6 +30,7 @@ public class EywClient implements ClientModInitializer {
 				ClientPlayNetworking.send(new Payloads.RequestRows());
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(Payloads.OpenPoem.TYPE, (payload, context) -> context.client().gui.setScreen(new PoemScreen(payload)));
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.Rows.TYPE, (payload, context) -> {
 			ClientState.rows = payload.rows();
 			ClientState.rowsVersion++;

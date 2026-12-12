@@ -36,6 +36,7 @@ public final class Sync {
 		Payloads.register();
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sendStatus(server, handler.getPlayer()));
 		ServerPlayNetworking.registerGlobalReceiver(Payloads.RequestRows.TYPE, (payload, context) -> sendRows(context.server(), context.player()));
+		ServerPlayNetworking.registerGlobalReceiver(Payloads.SignPoem.TYPE, (payload, context) -> Homecoming.signFromScreen(context.server(), Runtime.state(context.server()), context.player(), payload));
 	}
 
 	public static void clear() {
@@ -107,6 +108,13 @@ public final class Sync {
 	}
 
 	/** An advancement was finished. {@code blocks} is 0 when it had already been counted for this world. */
+	/** The banner for coming home, for the player who was just given the advancement. It moves no numbers. */
+	public static void homeBanner(final ServerPlayer player, final DisplayInfo display) {
+		if (hasMod(player)) {
+			ServerPlayNetworking.send(player, new Payloads.Banner(display.icon(), display.title(), frame(display), true, 1, 1, Payloads.Banner.NO_BLOCKS, 0));
+		}
+	}
+
 	public static void advancementDone(final MinecraftServer server, final ServerPlayer earner, final AdvancementHolder holder, final DisplayInfo display, final int blocks, final int side) {
 		Payloads.Banner banner = new Payloads.Banner(display.icon(), display.title(), frame(display), true, 1, 1, blocks, side);
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {

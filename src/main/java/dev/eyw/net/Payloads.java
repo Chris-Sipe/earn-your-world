@@ -74,6 +74,8 @@ public final class Payloads {
 	 */
 	public record Banner(ItemStackTemplate icon, Component title, int frame, boolean complete, int done, int total, int blocks, int side)
 		implements CustomPacketPayload {
+		/** {@code blocks} of a finished advancement that is outside the count altogether, which is not the same as one already counted. */
+		public static final int NO_BLOCKS = -1;
 		public static final Type<Banner> TYPE = Payloads.id("banner");
 		public static final StreamCodec<RegistryFriendlyByteBuf, Banner> CODEC = StreamCodec.of((buf, v) -> {
 			ItemStackTemplate.STREAM_CODEC.encode(buf, v.icon);
@@ -188,11 +190,55 @@ public final class Payloads {
 		}
 	}
 
+	/** Opens the poem on a client that has the mod. {@code signatures} are ready to show, oldest first. A preview signs nothing. */
+	public record OpenPoem(boolean preview, int stage, List<String> signatures) implements CustomPacketPayload {
+		public static final Type<OpenPoem> TYPE = Payloads.id("open_poem");
+		public static final StreamCodec<RegistryFriendlyByteBuf, OpenPoem> CODEC = StreamCodec.of((buf, v) -> {
+			buf.writeBoolean(v.preview);
+			buf.writeVarInt(v.stage);
+			buf.writeVarInt(v.signatures.size());
+			for (String signature : v.signatures) {
+				buf.writeUtf(signature);
+			}
+		}, buf -> {
+			boolean preview = buf.readBoolean();
+			int stage = buf.readVarInt();
+			int n = buf.readVarInt();
+			List<String> signatures = new ArrayList<>();
+			for (int i = 0; i < n; i++) {
+				signatures.add(buf.readUtf());
+			}
+			return new OpenPoem(preview, stage, signatures);
+		});
+
+		@Override
+		public Type<OpenPoem> type() {
+			return TYPE;
+		}
+	}
+
+	/** The choice and the name typed under it. The server checks both as if a stranger had sent them. */
+	public record SignPoem(boolean open, String name) implements CustomPacketPayload {
+		private static final int MAX_NAME = 256;
+		public static final Type<SignPoem> TYPE = Payloads.id("sign_poem");
+		public static final StreamCodec<RegistryFriendlyByteBuf, SignPoem> CODEC = StreamCodec.of((buf, v) -> {
+			buf.writeBoolean(v.open);
+			buf.writeUtf(v.name.length() > MAX_NAME ? v.name.substring(0, MAX_NAME) : v.name, MAX_NAME);
+		}, buf -> new SignPoem(buf.readBoolean(), buf.readUtf(MAX_NAME)));
+
+		@Override
+		public Type<SignPoem> type() {
+			return TYPE;
+		}
+	}
+
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(Status.TYPE, Status.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(Banner.TYPE, Banner.CODEC);
 		PayloadTypeRegistry.clientboundPlay().registerLarge(Rows.TYPE, Rows.CODEC, 4 * 1024 * 1024);
 		PayloadTypeRegistry.serverboundPlay().register(RequestRows.TYPE, RequestRows.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(OpenPoem.TYPE, OpenPoem.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(SignPoem.TYPE, SignPoem.CODEC);
 	}
 
 	private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> id(final String path) {

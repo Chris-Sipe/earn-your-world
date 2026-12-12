@@ -65,6 +65,32 @@ public class HomecomingGameTest {
 	}
 
 	/** A state of its own at the real centre: the shared world's own record of advancements cannot be un-earned. */
+	/** The poem screen's signature arrives as a packet any client could forge, so it gets no shortcut past the rules. */
+	@GameTest
+	public void signPayloadGoesThroughTheSameChecks(final GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		EywState state = detached(server);
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		Homecoming.call(server, state);
+		net.minecraft.core.BlockPos at = Homecoming.home(server, state);
+
+		player.teleportTo(server.overworld(), at.getX() + 20.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
+		Homecoming.Refusal far = Homecoming.signFromScreen(server, state, player, new dev.eyw.net.Payloads.SignPoem(true, "Ada"));
+		helper.assertTrue(far == Homecoming.Refusal.TOO_FAR, "a signature sent from twenty blocks away is refused, got " + far);
+		helper.assertTrue(state.stage() == EywState.Stage.CALLED && state.signatures().isEmpty(), "a refused packet changes nothing");
+
+		player.teleportTo(server.overworld(), at.getX() + 1.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
+		Homecoming.Refusal near = Homecoming.signFromScreen(server, state, player, new dev.eyw.net.Payloads.SignPoem(false, "\u00a7kAda\n" + "x".repeat(60)));
+		helper.assertTrue(near == null, "keeping from the lectern is accepted, got " + near);
+		helper.assertTrue(state.stage() == EywState.Stage.KEPT && state.signatures().size() == 1, "and recorded once");
+		String name = state.signatures().getFirst().name();
+		helper.assertTrue(name.startsWith("Adax") && name.length() == 32, "the name from the packet is cleaned and cut like any other, got '" + name + "'");
+
+		dev.eyw.HomeLectern.remove(server.overworld(), state);
+		leave(server, player);
+		helper.succeed();
+	}
+
 	static EywState detached(final MinecraftServer server) {
 		EywState real = Runtime.state(server);
 		EywState state = new EywState();

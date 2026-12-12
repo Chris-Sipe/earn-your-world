@@ -135,6 +135,27 @@ public final class Homecoming {
 		return state == null ? Refusal.NOT_CALLED : sign(server, state, player, open, typedName);
 	}
 
+	/** A signature from the poem screen. It is a packet, so it is held to every rule a command would be; a refusal is told to the player. */
+	public static @org.jspecify.annotations.Nullable Refusal signFromScreen(
+		final MinecraftServer server, final @org.jspecify.annotations.Nullable EywState state, final ServerPlayer player, final dev.eyw.net.Payloads.SignPoem signed
+	) {
+		Refusal refusal = state == null ? Refusal.NOT_CALLED : sign(server, state, player, signed.open(), signed.name());
+		if (refusal != null) {
+			player.sendSystemMessage(Component.literal(refusal.message).withStyle(net.minecraft.ChatFormatting.RED));
+		}
+		return refusal;
+	}
+
+	/** Shows the poem to a player whose client has the screen for it. A preview is the same screen, and signs nothing. */
+	public static void showPoem(final ServerPlayer player, final boolean preview, final EywState.Stage stage, final List<String> signatures) {
+		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, new dev.eyw.net.Payloads.OpenPoem(preview, stage.ordinal(), signatures));
+	}
+
+	/** Whether this player's client can show the poem screen; without it they read the lectern's book. */
+	public static boolean hasPoemScreen(final ServerPlayer player) {
+		return net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, dev.eyw.net.Payloads.OpenPoem.TYPE);
+	}
+
 	/**
 	 * Writes a name under one of the two choices. Keeping can be signed as often as anyone likes and changes nothing
 	 * about the world; opening can be signed once.

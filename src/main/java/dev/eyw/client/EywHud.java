@@ -133,9 +133,12 @@ public final class EywHud {
 
 		if (banner.complete()) {
 			int color = frameColor(banner.frame());
-			String gain = banner.blocks() > 0 ? "+" + banner.blocks() + (banner.blocks() == 1 ? " block" : " blocks") : "Already counted";
+			// The return home is worth no blocks and was never going to be: it gets words of its own and no running total.
+			boolean home = banner.blocks() == Payloads.Banner.NO_BLOCKS;
+			String gain = home ? Component.translatable("eyw.home.arrived").getString()
+				: banner.blocks() > 0 ? "+" + banner.blocks() + (banner.blocks() == 1 ? " block" : " blocks") : "Already counted";
 			Payloads.Status status = ClientState.status;
-			String total = "Total " + status.sizeText();
+			String total = home ? "" : "Total " + status.sizeText();
 			int centerX = graphics.guiWidth() / 2;
 			graphics.pose().pushMatrix();
 			graphics.pose().translate(centerX, y + PILL_HEIGHT + 5);

@@ -3,6 +3,10 @@ package dev.eyw;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -38,6 +42,18 @@ public final class HomeLectern {
 
 	public static void register() {
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> !(level instanceof ServerLevel server && is(server, pos)));
+		// With the mod, using the lectern plays the poem in place of the book. Sneaking still places a block against it.
+		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			EywState state = level instanceof ServerLevel server ? Runtime.state(server.getServer()) : null;
+			if (state == null || !(player instanceof ServerPlayer reader) || player.isSecondaryUseActive()
+				|| !is((ServerLevel)level, hit.getBlockPos()) || !Homecoming.hasPoemScreen(reader)) {
+				return InteractionResult.PASS;
+			}
+			if (hand == InteractionHand.MAIN_HAND) {
+				Homecoming.showPoem(reader, false, state.stage(), signatureLines(state));
+			}
+			return InteractionResult.SUCCESS;
+		});
 	}
 
 	/** Puts the lectern on the first column, choosing and remembering its height the first time. */
@@ -100,15 +116,22 @@ public final class HomeLectern {
 		return markOf(stack) != null;
 	}
 
+	/** Everyone who has signed, oldest first, as the book and the poem screen show them. */
+	public static List<String> signatureLines(final EywState state) {
+		List<String> lines = new ArrayList<>();
+		for (EywState.Signature signature : state.signatures()) {
+			lines.add("— " + signature.name() + ", " + signature.date() + ", " + (signature.open() ? "opened" : "kept"));
+		}
+		return lines;
+	}
+
 	/** The book as it reads at this point of the ending. */
 	public static ItemStack book(final EywState state) {
 		EywState.Stage stage = state.stage();
 		List<String> lines = new ArrayList<>(PoemText.lines(stage == EywState.Stage.OPENED ? "opened" : stage == EywState.Stage.KEPT ? "again" : "opening"));
 		if (!state.signatures().isEmpty()) {
 			lines.add("");
-			for (EywState.Signature signature : state.signatures()) {
-				lines.add("— " + signature.name() + ", " + signature.date() + ", " + (signature.open() ? "opened" : "kept"));
-			}
+			lines.addAll(signatureLines(state));
 		}
 		List<Filterable<Component>> pages = new ArrayList<>();
 		MutableComponent page = Component.empty();

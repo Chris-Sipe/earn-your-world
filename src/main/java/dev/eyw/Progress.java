@@ -24,7 +24,7 @@ public final class Progress {
 		}
 		// The ending's own advancement marks a return, not a discovery: a banner for the player, no blocks, and no place in the world's count.
 		if (holder.id().equals(Homecoming.ADVANCEMENT)) {
-			Sync.advancementDone(server, player, holder, display, 0, EywConfig.get().sideFor(state.points()));
+			Sync.homeBanner(player, display);
 			return;
 		}
 		if (!state.markAwarded(holder.id())) {

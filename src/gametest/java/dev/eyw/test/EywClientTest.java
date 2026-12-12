@@ -1,5 +1,6 @@
 package dev.eyw.test;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.eyw.EywState;
 import dev.eyw.Runtime;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -178,7 +179,77 @@ public class EywClientTest implements FabricClientGameTest {
 				throw new AssertionError("standing by the first block should complete the return and earn the advancement, but: " + returned);
 			}
 			shot(context, "15-home-returned");
+
+			// The poem as a preview: played to the end, choosing "open" and signing, it must tell the server nothing.
+			server.runCommand("execute as @a run eyw poem");
+			context.waitTicks(140);
+			shot(context, "16-poem-scroll");
+			hurry(context, 420);
+			context.getInput().pressKey(InputConstants.KEY_DOWN);
+			context.waitTicks(5);
+			shot(context, "17-poem-choice");
+			context.getInput().pressKey(InputConstants.KEY_DOWN);
+			context.getInput().pressKey(InputConstants.KEY_RETURN);
+			context.waitTicks(10);
+			shot(context, "18-poem-sign");
+			context.getInput().pressKey(InputConstants.KEY_RETURN);
+			context.waitTicks(70);
+			shot(context, "19-poem-closing");
+			context.waitTicks(400);
+			if (context.computeOnClient(client -> client.gui.screen() != null)) {
+				throw new AssertionError("the poem should close by itself after its last words");
+			}
+			String afterPreview = server.computeOnServer(s -> Runtime.state(s).stage().name() + " " + Runtime.state(s).signatures().size());
+			if (!afterPreview.equals("RETURNED 0")) {
+				throw new AssertionError("a preview must change nothing, but the ending is now: " + afterPreview);
+			}
+
+			// For real: using the lectern opens the poem, and keeping is signed through the screen with the typed name.
+			server.runCommand("tp @a " + (lectern[0] + 2.5) + " " + lectern[1] + " " + (lectern[2] + 0.5) + " 90 29");
+			context.waitTicks(20);
+			context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+			context.waitTicks(20);
+			if (!context.computeOnClient(client -> client.gui.screen() instanceof dev.eyw.client.PoemScreen)) {
+				throw new AssertionError("using the lectern should open the poem, not " + context.computeOnClient(client -> String.valueOf(client.gui.screen())));
+			}
+			hurry(context, 420);
+			context.getInput().pressKey(InputConstants.KEY_DOWN);
+			context.getInput().pressKey(InputConstants.KEY_RETURN);
+			context.waitTicks(10);
+			context.getInput().typeChars(" of the First Block");
+			context.getInput().pressKey(InputConstants.KEY_RETURN);
+			context.waitTicks(20);
+			String kept = server.computeOnServer(s -> Runtime.state(s).stage().name() + " " + Runtime.state(s).signatures().size() + " "
+				+ (Runtime.state(s).signatures().isEmpty() ? "" : Runtime.state(s).signatures().getFirst().name() + " " + Runtime.state(s).signatures().getFirst().open()));
+			String expected = "KEPT 1 " + server.computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getName().getString()) + " of the First Block false";
+			if (!kept.equals(expected)) {
+				throw new AssertionError("signing to keep through the screen should give '" + expected + "' but gave '" + kept + "'");
+			}
+			context.waitTicks(470);
+			if (context.computeOnClient(client -> client.gui.screen() != null)) {
+				throw new AssertionError("the poem should close by itself after the keeping words");
+			}
+
+			// Coming back after keeping: the short text, the record, and the same two lines.
+			context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+			context.waitTicks(20);
+			hurry(context, 200);
+			shot(context, "20-poem-again");
+			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			context.waitTicks(10);
+			String afterEscape = server.computeOnServer(s -> Runtime.state(s).stage().name() + " " + Runtime.state(s).signatures().size());
+			if (!afterEscape.equals("KEPT 1") || context.computeOnClient(client -> client.gui.screen() != null)) {
+				throw new AssertionError("Escape should leave the poem with nothing signed, but: " + afterEscape);
+			}
 		}
+	}
+
+	/** Holds Space, which hurries the poem along, for this many ticks. */
+	private static void hurry(final ClientGameTestContext context, final int ticks) {
+		context.getInput().holdKey(InputConstants.KEY_SPACE);
+		context.waitTicks(ticks);
+		context.getInput().releaseKey(InputConstants.KEY_SPACE);
+		context.waitTicks(30);
 	}
 
 	private static void shot(final ClientGameTestContext context, final String name) {

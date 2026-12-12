@@ -57,5 +57,11 @@
 	"eyw.home.opened": "%s let the edge go. The world is open.",
 	"eyw.home.locked": "Not yet",
 	"eyw.home.waiting": "Only in an open world",
-	"eyw.home.go": "Return to your first block"
+	"eyw.home.go": "Return to your first block",
+	"eyw.poem.sign": "Sign your name",
+	"eyw.poem.hint.choose": "Click a line, or use the arrow keys and Enter. Esc leaves without choosing.",
+	"eyw.poem.hint.sign": "Enter signs. Esc leaves without signing.",
+	"eyw.poem.hint.close": "Press any key",
+	"eyw.poem.preview": "Preview: nothing here is signed",
+	"eyw.home.arrived": "You're home"
 }
