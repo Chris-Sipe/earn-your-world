@@ -2,6 +2,7 @@ package dev.eyw.net;
 
 import dev.eyw.EywConfig;
 import dev.eyw.EywState;
+import dev.eyw.Homecoming;
 import dev.eyw.Feasibility;
 import dev.eyw.Progress;
 import dev.eyw.Runtime;
@@ -75,16 +76,22 @@ public final class Sync {
 			ServerPlayNetworking.send(player, new Payloads.Status(false, 0, 0, 0, 0, 1, 2));
 			return;
 		}
+		int earned = state.awardedCount() - (state.isAwarded(Homecoming.LAST) ? 1 : 0);
+		ServerPlayNetworking.send(
+			player,
+			new Payloads.Status(true, EywConfig.get().sideFor(state.points()), state.points(), earned, countedTotal(server), EywConfig.get().startSize, EywConfig.get().growEachSide ? 2 : 1)
+		);
+	}
+
+	/** How many advancements the "x of y" readout counts: every shown one except the two of The Way Home. */
+	public static int countedTotal(final MinecraftServer server) {
 		int total = 0;
 		for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
-			if (holder.value().display().isPresent()) {
+			if (holder.value().display().isPresent() && !Homecoming.outsideTheCount(holder.id())) {
 				total++;
 			}
 		}
-		ServerPlayNetworking.send(
-			player,
-			new Payloads.Status(true, EywConfig.get().sideFor(state.points()), state.points(), state.awardedCount(), total, EywConfig.get().startSize, EywConfig.get().growEachSide ? 2 : 1)
-		);
+		return total;
 	}
 
 	/** An advancement was finished. {@code blocks} is 0 when it had already been counted for this world. */

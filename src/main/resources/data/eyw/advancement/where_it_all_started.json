@@ -1,0 +1,28 @@
+{
+  "parent": "minecraft:story/root",
+  "criteria": {
+    "returned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "eyw.home.title",
+      "fallback": "Where It All Started"
+    },
+    "description": {
+      "translate": "eyw.home.description",
+      "fallback": "Return to your first block"
+    },
+    "icon": {
+      "id": "minecraft:lectern"
+    },
+    "frame": "challenge",
+    "announce_to_chat": false
+  },
+  "requirements": [
+    [
+      "returned"
+    ]
+  ]
+}

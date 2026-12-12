@@ -158,7 +158,9 @@ public final class Feasibility {
 		int totalPoints = 0;
 		for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
 			DisplayInfo display = holder.value().display().orElse(null);
-			if (display != null) {
+			// The ending's own advancement is not part of the run. (The Nether one stays in: its points decide how large
+			// the world could ever get, and the shipped seeds were checked with it.)
+			if (display != null && !holder.id().equals(Homecoming.ADVANCEMENT)) {
 				shown.add(holder);
 				totalPoints += Progress.blocksFor(display);
 			}

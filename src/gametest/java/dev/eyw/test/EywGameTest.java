@@ -119,6 +119,9 @@ public class EywGameTest {
 		AdvancementHolder task = null, goal = null, challenge = null, secret = null, recipe = null;
 		for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
 			DisplayInfo display = holder.value().display().orElse(null);
+			if (dev.eyw.Homecoming.outsideTheCount(holder.id())) {
+				continue;
+			}
 			if (display == null) {
 				recipe = holder;
 			} else if (display.hidden()) {
