@@ -138,6 +138,46 @@ public class EywClientTest implements FabricClientGameTest {
 			server.runCommand("eyw add 50");
 			context.waitTicks(3);
 			shot(context, "12-pulse-big");
+
+			// The ending. Earning the last reachable advancement, as a player, must send the call by itself.
+			context.waitTicks(100);
+			context.runOnClient(client -> {
+				dev.eyw.client.ClientPrefs.get().pinned.clear();
+				dev.eyw.client.ClientPrefs.get().pinned.add("minecraft:nether/all_effects");
+			});
+			server.runCommand("gamemode creative @a");
+			server.runCommand("execute as @a run eyw finish");
+			context.waitTicks(40);
+			String called = server.computeOnServer(s -> Runtime.state(s).stage().name());
+			if (!called.equals("CALLED")) {
+				throw new AssertionError("earning everything in reach should send the call home, but the ending is " + called);
+			}
+			int[] lectern = server.computeOnServer(s -> {
+				BlockPos at = dev.eyw.Homecoming.home(s, Runtime.state(s));
+				return new int[] {at.getX(), at.getY(), at.getZ()};
+			});
+			server.runCommand("tp @a " + (lectern[0] + 24) + " " + (lectern[1] + 8) + " " + (lectern[2] + 18) + " facing " + lectern[0] + " " + (lectern[1] + 12) + " " + lectern[2]);
+			context.waitTicks(40);
+			world.getConnection().waitForChunksRender();
+			context.waitTicks(60);
+			shot(context, "13-home-call");
+			context.runOnClient(client -> {
+				dev.eyw.client.EywScreen list = new dev.eyw.client.EywScreen(null);
+				client.gui.setScreen(list);
+			});
+			context.waitTicks(30);
+			context.runOnClient(client -> client.gui.screen().mouseScrolled(0, 0, 0, -100000));
+			context.waitTicks(5);
+			shot(context, "14-home-list");
+			context.runOnClient(client -> client.gui.setScreen(null));
+			server.runCommand("tp @a " + (lectern[0] + 2) + " " + lectern[1] + " " + lectern[2] + " facing " + lectern[0] + " " + lectern[1] + " " + lectern[2]);
+			context.waitTicks(40);
+			String returned = server.computeOnServer(s -> Runtime.state(s).stage().name() + " " + s.getPlayerList().getPlayers().getFirst().getAdvancements()
+				.getOrStartProgress(s.getAdvancements().get(dev.eyw.Homecoming.ADVANCEMENT)).isDone());
+			if (!returned.equals("RETURNED true")) {
+				throw new AssertionError("standing by the first block should complete the return and earn the advancement, but: " + returned);
+			}
+			shot(context, "15-home-returned");
 		}
 	}
 

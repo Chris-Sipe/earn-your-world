@@ -120,6 +120,7 @@ public final class Homecoming {
 		}
 		if (server.getTickCount() % ARRIVAL_TICKS == 0) {
 			lookForArrival(server, state);
+			beamForPlainClients(server, state);
 		}
 		if (server.getTickCount() % LECTERN_TICKS == 0) {
 			HomeLectern.ensure(server.overworld(), state);
@@ -245,6 +246,22 @@ public final class Homecoming {
 				EarnYourWorld.LOGGER.info("{} returned to where it all started", player.getName().getString());
 				Sync.sendStatusToAll(server);
 				return;
+			}
+		}
+	}
+
+	/** Players without the mod cannot be sent the beam, so they get a column of sparks over the first block instead. */
+	private static void beamForPlainClients(final MinecraftServer server, final EywState state) {
+		if (state.stage() != EywState.Stage.CALLED && state.stage() != EywState.Stage.RETURNED) {
+			return;
+		}
+		BlockPos lectern = home(server, state);
+		ServerLevel overworld = server.overworld();
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (player.level() == overworld && !Sync.hasMod(player)) {
+				for (int up = 2; up <= 200; up += 3) {
+					overworld.sendParticles(player, net.minecraft.core.particles.ParticleTypes.END_ROD, true, true, lectern.getX() + 0.5, lectern.getY() + up, lectern.getZ() + 0.5, 1, 0.05, 0.5, 0.05, 0.0);
+				}
 			}
 		}
 	}

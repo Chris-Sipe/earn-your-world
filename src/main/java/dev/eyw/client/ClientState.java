@@ -47,6 +47,16 @@ public final class ClientState {
 		status = next;
 	}
 
+	/** How far the ending has got, as one of {@code Payloads.Status.STAGE_*}. */
+	public static int stage() {
+		return active() ? status.stage() : Payloads.Status.STAGE_NONE;
+	}
+
+	/** Where the lectern stands, once the call has gone out. */
+	public static net.minecraft.core.@Nullable BlockPos home() {
+		return stage() == Payloads.Status.STAGE_NONE ? null : new net.minecraft.core.BlockPos(status.homeX(), status.homeY(), status.homeZ());
+	}
+
 	public static boolean active() {
 		return status != null && status.active();
 	}

@@ -52,6 +52,7 @@ public class EywClient implements ClientModInitializer {
 				prefs.save();
 			}
 		});
+		HomeBeam.register();
 		ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> ClientState.clear());
 
 		// After chat, so the banner is never hidden behind another HUD layer.

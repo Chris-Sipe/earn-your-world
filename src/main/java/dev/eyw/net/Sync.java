@@ -82,13 +82,16 @@ public final class Sync {
 		}
 		EywState state = Runtime.state(server);
 		if (state == null) {
-			ServerPlayNetworking.send(player, new Payloads.Status(false, 0, 0, 0, 0, 1, 2));
+			ServerPlayNetworking.send(player, new Payloads.Status(false, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0));
 			return;
 		}
 		int earned = state.awardedCount() - (state.isAwarded(Homecoming.LAST) ? 1 : 0);
 		ServerPlayNetworking.send(
 			player,
-			new Payloads.Status(true, EywConfig.get().sideFor(state.points()), state.points(), earned, countedTotal(server), EywConfig.get().startSize, EywConfig.get().growEachSide ? 2 : 1)
+			new Payloads.Status(
+				true, EywConfig.get().sideFor(state.points()), state.points(), earned, countedTotal(server), EywConfig.get().startSize, EywConfig.get().growEachSide ? 2 : 1,
+				state.stage().ordinal(), state.centerX(), state.lecternY() == Integer.MIN_VALUE ? 0 : state.lecternY(), state.centerZ()
+			)
 		);
 	}
 
@@ -166,14 +169,21 @@ public final class Sync {
 				}
 			}
 			Feasibility.Entry entry = entries.get(holder.id());
-			boolean checked = entry != null && !report.unchecked().contains(holder.id());
-			boolean reachable = entry == null || entry.reachable();
-			int needSide = entry == null || entry.need().side() == Feasibility.UNREACHABLE ? 0 : entry.need().side();
+			boolean checked0 = entry != null && !report.unchecked().contains(holder.id());
+			boolean reachable0 = entry == null || entry.reachable();
+			int needSide0 = entry == null || entry.need().side() == Feasibility.UNREACHABLE ? 0 : entry.need().side();
+			String why0 = entry == null ? "" : entry.need().why();
+			boolean home = Homecoming.outsideTheCount(holder.id());
+			// The Way Home: no blocks, and the Nether one is simply waiting for the world to be opened.
+			boolean reachable = home ? holder.id().equals(Homecoming.ADVANCEMENT) || state.stage() == EywState.Stage.OPENED : reachable0;
+			boolean checked = home || checked0;
+			int needSide = home ? 0 : needSide0;
+			String why = !home ? why0 : reachable ? "" : "only in an open world";
 			rows.add(new Payloads.Row(
-				holder.id(), display.icon(), display.title(), display.description(), frame(display), display.hidden(), Progress.blocksFor(display),
+				holder.id(), display.icon(), display.title(), display.description(), frame(display), display.hidden(), home ? 0 : Progress.blocksFor(display),
 				state.isAwarded(holder.id()) || progress.isDone(),
 				requirements.count(name -> isDone(progress, name)), requirements.size(), missing,
-				needSide, reachable, checked, entry == null ? "" : entry.need().why()
+				needSide, reachable, checked, why, home ? Payloads.Row.GROUP_HOME : Payloads.Row.GROUP_NORMAL
 			));
 		}
 		sendStatus(server, player);

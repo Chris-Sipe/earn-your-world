@@ -19,7 +19,16 @@ public final class Payloads {
 	public static final int FRAME_CHALLENGE = 2;
 
 	/** World size and score, sent on join and whenever either changes. */
-	public record Status(boolean active, int side, int points, int earned, int total, int startSize, int perBlock) implements CustomPacketPayload {
+	public record Status(
+		boolean active, int side, int points, int earned, int total, int startSize, int perBlock, int stage, int homeX, int homeY, int homeZ
+	) implements CustomPacketPayload {
+		/** Values of {@code stage}: the ordinals of {@code EywState.Stage}. */
+		public static final int STAGE_NONE = 0;
+		public static final int STAGE_CALLED = 1;
+		public static final int STAGE_RETURNED = 2;
+		public static final int STAGE_KEPT = 3;
+		public static final int STAGE_OPENED = 4;
+
 		/** The number players talk in: the starting size plus every block earned. */
 		public int size() {
 			return this.startSize + this.points;
@@ -44,7 +53,14 @@ public final class Payloads {
 			buf.writeVarInt(v.total);
 			buf.writeVarInt(v.startSize);
 			buf.writeVarInt(v.perBlock);
-		}, buf -> new Status(buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
+			buf.writeVarInt(v.stage);
+			buf.writeInt(v.homeX);
+			buf.writeInt(v.homeY);
+			buf.writeInt(v.homeZ);
+		}, buf -> new Status(
+			buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+			buf.readVarInt(), buf.readInt(), buf.readInt(), buf.readInt()
+		));
 
 		@Override
 		public Type<Status> type() {
@@ -89,8 +105,12 @@ public final class Payloads {
 	 */
 	public record Row(
 		Identifier id, ItemStackTemplate icon, Component title, Component description, int frame, boolean hidden, int blocks,
-		boolean done, int stepsDone, int stepsTotal, List<String> missing, int needSide, boolean reachable, boolean checked, String why
+		boolean done, int stepsDone, int stepsTotal, List<String> missing, int needSide, boolean reachable, boolean checked, String why, int group
 	) {
+		/** {@code group} of an ordinary advancement, and of the two entries of the list's last section, "The Way Home". */
+		public static final int GROUP_NORMAL = 0;
+		public static final int GROUP_HOME = 1;
+
 		static void write(final RegistryFriendlyByteBuf buf, final Row v) {
 			buf.writeIdentifier(v.id);
 			ItemStackTemplate.STREAM_CODEC.encode(buf, v.icon);
@@ -110,6 +130,7 @@ public final class Payloads {
 			buf.writeBoolean(v.reachable);
 			buf.writeBoolean(v.checked);
 			buf.writeUtf(v.why);
+			buf.writeVarInt(v.group);
 		}
 
 		static Row read(final RegistryFriendlyByteBuf buf) {
@@ -128,7 +149,7 @@ public final class Payloads {
 			for (int i = 0; i < n; i++) {
 				missing.add(buf.readUtf());
 			}
-			return new Row(id, icon, title, description, frame, hidden, blocks, done, stepsDone, stepsTotal, missing, buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readUtf());
+			return new Row(id, icon, title, description, frame, hidden, blocks, done, stepsDone, stepsTotal, missing, buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(), buf.readVarInt());
 		}
 	}
 

@@ -50,5 +50,12 @@
 	"eyw.poem.opened.7": "There's one thing on the list that needed more room than this.",
 	"eyw.poem.opened.8": "It's a long walk. You have the room.",
 	"eyw.poem.again.1": "Back again.",
-	"eyw.poem.again.2": "Nothing here has changed. Same question."
+	"eyw.poem.again.2": "Nothing here has changed. Same question.",
+	"eyw.home.mission": "Return to your first block · %s away",
+	"eyw.home.mission.elsewhere": "Return to your first block",
+	"eyw.home.section": "The Way Home",
+	"eyw.home.opened": "%s let the edge go. The world is open.",
+	"eyw.home.locked": "Not yet",
+	"eyw.home.waiting": "Only in an open world",
+	"eyw.home.go": "Return to your first block"
 }

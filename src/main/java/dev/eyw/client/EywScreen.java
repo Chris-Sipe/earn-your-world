@@ -38,6 +38,8 @@ public class EywScreen extends Screen {
 	/** Which build this is, so a tester can tell a fresh jar from a stale one. */
 	private static final String BUILD = FabricLoader.getInstance().getModContainer("eyw").map(mod -> "build " + mod.getMetadata().getVersion().getFriendlyString()).orElse("");
 	private static final int LIST_TOP = 84;
+	/** Height of the "The Way Home" heading above the list's last two rows. */
+	private static final int HOME_HEADER = 26;
 	private static final int STAR_WIDTH = 16;
 	private static final String[] SORTS = {"STATUS", "NAME", "POINTS"};
 	private static final String[] SORT_LABELS = {"Sort: Progress", "Sort: A to Z", "Sort: Points"};
@@ -50,6 +52,8 @@ public class EywScreen extends Screen {
 	private double scroll;
 	private final Set<Identifier> expanded = new HashSet<>();
 	private List<Payloads.Row> visible = List.of();
+	/** Index in {@link #visible} of the first row of The Way Home, which always closes the list; its size when there is none. */
+	private int homeFrom;
 	private int laidOutVersion = -1;
 	private int requestTicks;
 	private final int openedVersion = ClientState.rowsVersion;
@@ -180,7 +184,13 @@ public class EywScreen extends Screen {
 		}
 		this.laidOutVersion = ClientState.rowsVersion;
 		List<Payloads.Row> out = new ArrayList<>();
+		List<Payloads.Row> home = new ArrayList<>();
 		for (Payloads.Row row : ClientState.rows) {
+			// The Way Home is not part of the run: it sits under every filter, search and sort, at the end.
+			if (row.group() == Payloads.Row.GROUP_HOME) {
+				home.add(row);
+				continue;
+			}
 			int group = this.group(row);
 			boolean keep = switch (this.filter) {
 				case ALL -> true;
@@ -199,7 +209,16 @@ public class EywScreen extends Screen {
 			case 2 -> Comparator.comparingInt((Payloads.Row row) -> -row.blocks()).thenComparing(byName);
 			default -> Comparator.comparingInt(this::group).thenComparingInt(row -> this.group(row) == 2 ? row.needSide() : 0).thenComparing(byName);
 		});
+		// The return first, then what it leads to.
+		home.sort(Comparator.comparing((Payloads.Row row) -> row.id().getNamespace().equals("minecraft")));
+		this.homeFrom = out.size();
+		out.addAll(home);
 		this.visible = out;
+	}
+
+	/** Extra height above a row: the heading before the first row of The Way Home. */
+	private int headerAbove(final int index) {
+		return index == this.homeFrom ? HOME_HEADER : 0;
 	}
 
 	private List<FormattedCharSequence> details(final Payloads.Row row) {
@@ -212,7 +231,10 @@ public class EywScreen extends Screen {
 			}
 			lines.addAll(this.font.split(Component.literal(missing.toString()).withColor(YELLOW), width));
 		}
-		boolean hints = ClientPrefs.get().hints;
+		boolean hints = ClientPrefs.get().hints || row.group() == Payloads.Row.GROUP_HOME;
+		if (row.group() == Payloads.Row.GROUP_HOME) {
+			return lines;
+		}
 		if (hints && !row.done() && !row.why().isEmpty()) {
 			lines.addAll(this.font.split(Component.literal("Depends on: " + row.why()).withColor(EywHud.GRAY), width));
 		}
@@ -223,11 +245,12 @@ public class EywScreen extends Screen {
 	}
 
 	private int heightOf(final Payloads.Row row) {
-		return this.expanded.contains(row.id()) ? ROW_HEIGHT + this.details(row).size() * 10 + 6 : ROW_HEIGHT;
+		boolean sealed = row.group() == Payloads.Row.GROUP_HOME && !row.id().getNamespace().equals("minecraft") && ClientState.stage() == Payloads.Status.STAGE_NONE;
+		return this.expanded.contains(row.id()) && !sealed ? ROW_HEIGHT + this.details(row).size() * 10 + 6 : ROW_HEIGHT;
 	}
 
 	private int totalHeight() {
-		int total = 0;
+		int total = this.homeFrom < this.visible.size() ? HOME_HEADER : 0;
 		for (Payloads.Row row : this.visible) {
 			total += this.heightOf(row);
 		}
@@ -247,7 +270,7 @@ public class EywScreen extends Screen {
 		graphics.text(this.font, BUILD, this.width - this.font.width(BUILD) - 4, this.height - 12, 0xFF808080, false);
 		Payloads.Status status = ClientState.status;
 		if (status != null) {
-			long possible = ClientState.rows.stream().filter(row -> this.group(row) <= 1).count();
+			long possible = ClientState.rows.stream().filter(row -> row.group() == Payloads.Row.GROUP_NORMAL && this.group(row) <= 1).count();
 			String summary = "Size " + status.sizeText() + "   ·   " + status.earned() + " of " + status.total() + " earned"
 				+ (ClientState.rows.isEmpty() || !ClientPrefs.get().hints ? "" : "   ·   " + possible + " possible now");
 			graphics.centeredText(this.font, summary, this.width / 2, 22, 0xFFE0E0E0);
@@ -264,20 +287,32 @@ public class EywScreen extends Screen {
 			graphics.centeredText(this.font, "Loading…", this.width / 2, LIST_TOP + 20, EywHud.GRAY);
 			return;
 		}
-		if (this.visible.isEmpty()) {
-			graphics.centeredText(this.font, "Nothing matches.", this.width / 2, LIST_TOP + 20, EywHud.GRAY);
-			return;
+		if (this.homeFrom == 0 && !this.search.isEmpty()) {
+			graphics.centeredText(this.font, "Nothing matches.", this.width / 2, LIST_TOP - 9, EywHud.GRAY);
 		}
 
 		graphics.enableScissor(left, LIST_TOP, left + width, bottom);
 		int y = LIST_TOP - (int)this.scroll;
 		int index = 0;
 		for (Payloads.Row row : this.visible) {
+			if (this.headerAbove(index) > 0) {
+				String heading = Component.translatable("eyw.home.section").getString();
+				int headingWidth = this.font.width(heading);
+				int middle = left + (width - 6) / 2;
+				graphics.fill(left, y + 15, middle - headingWidth / 2 - 8, y + 16, EywHud.PILL_GOLD);
+				graphics.fill(middle + headingWidth / 2 + 8, y + 15, left + width - 6, y + 16, EywHud.PILL_GOLD);
+				graphics.centeredText(this.font, heading, middle, y + 11, EywHud.PILL_GOLD_LIGHT);
+				y += HOME_HEADER;
+			}
 			int height = this.heightOf(row);
 			if (y + height > LIST_TOP && y < bottom) {
 				boolean hovered = mouseX >= left && mouseX < left + width && mouseY >= Math.max(y, LIST_TOP) && mouseY < Math.min(y + height, bottom);
 				graphics.fill(left, y, left + width - 6, y + height - 1, hovered ? 0x50FFFFFF : index % 2 == 0 ? 0x60000000 : 0x40000000);
-				this.row(graphics, row, left, y, width - 6);
+				if (row.group() == Payloads.Row.GROUP_HOME) {
+					this.homeRow(graphics, row, left, y, width - 6);
+				} else {
+					this.row(graphics, row, left, y, width - 6);
+				}
 			}
 			y += height;
 			index++;
@@ -291,6 +326,32 @@ public class EywScreen extends Screen {
 			int barY = LIST_TOP + (int)((view - barHeight) * this.scroll / (total - view));
 			graphics.fill(left + width - 4, LIST_TOP, left + width, bottom, 0x60000000);
 			graphics.fill(left + width - 4, barY, left + width, barY + barHeight, 0xFFB0B0B0);
+		}
+	}
+
+	/** A row of The Way Home: no blocks to earn and no star to pin, and words of its own for where it stands. */
+	private void homeRow(final GuiGraphicsExtractor graphics, final Payloads.Row row, final int left, final int y, final int width) {
+		int stage = ClientState.stage();
+		boolean theReturn = !row.id().getNamespace().equals("minecraft");
+		// Until the call, the return is a name and nothing more.
+		boolean sealed = theReturn && stage == Payloads.Status.STAGE_NONE;
+		boolean waiting = !row.done() && (sealed || !row.reachable());
+		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EywHud.frameSprite(row.frame(), row.done()), left + 2, y + 2, 26, 26);
+		graphics.fakeItem(row.icon().create(), left + 7, y + 7);
+		int textX = left + 34;
+		graphics.text(this.font, EywHud.fit(this.font, row.title().getString(), left + width - 8 - textX), textX, y + 5,
+			row.done() ? EywHud.GREEN : waiting ? EywHud.GRAY : EywHud.PILL_GOLD_LIGHT, true);
+		String state = row.done() ? "Done"
+			: sealed ? Component.translatable("eyw.home.locked").getString()
+			: theReturn ? Component.translatable("eyw.home.go").getString()
+			: row.reachable() ? "Possible now" : Component.translatable("eyw.home.waiting").getString();
+		graphics.text(this.font, state, textX, y + 17, row.done() ? EywHud.GREEN : waiting ? EywHud.GRAY : EywHud.WHITE, false);
+		if (this.expanded.contains(row.id()) && !sealed) {
+			int lineY = y + ROW_HEIGHT + 1;
+			for (FormattedCharSequence line : this.details(row)) {
+				graphics.text(this.font, line, textX, lineY, 0xFFD8D8D8, false);
+				lineY += 10;
+			}
 		}
 	}
 
@@ -363,10 +424,12 @@ public class EywScreen extends Screen {
 			return false;
 		}
 		int y = LIST_TOP - (int)this.scroll;
+		int index = 0;
 		for (Payloads.Row row : this.visible) {
+			y += this.headerAbove(index++);
 			int height = this.heightOf(row);
 			if (event.y() >= y && event.y() < y + height) {
-				if (!row.done() && event.x() >= left + this.contentWidth() - 6 - STAR_WIDTH && event.y() < y + ROW_HEIGHT) {
+				if (row.group() == Payloads.Row.GROUP_NORMAL && !row.done() && event.x() >= left + this.contentWidth() - 6 - STAR_WIDTH && event.y() < y + ROW_HEIGHT) {
 					ClientPrefs.get().togglePin(row.id().toString());
 					return true;
 				}

@@ -2,6 +2,7 @@ package dev.eyw.client;
 
 import dev.eyw.EywConfig;
 import dev.eyw.net.Payloads;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -41,6 +42,7 @@ public final class EywHud {
 	private static final long HOLD_BUSY_MS = 1100;
 	private static final long BAR_FILL_MS = 600;
 	private static final ItemStack GRASS = new ItemStack(Items.GRASS_BLOCK);
+	private static final ItemStack LECTERN = new ItemStack(Items.LECTERN);
 
 	public static int frameColor(final int frame) {
 		return frame == Payloads.FRAME_CHALLENGE ? CHALLENGE_COLOR : frame == Payloads.FRAME_GOAL ? GOAL_COLOR : TASK_COLOR;
@@ -57,7 +59,8 @@ public final class EywHud {
 		if (config.growEffects) {
 			pulse(graphics);
 		}
-		if (config.showReadout && !minecraft.getDebugOverlay().showDebugScreen()) {
+		// An opened world has no size left to report.
+		if (config.showReadout && !minecraft.getDebugOverlay().showDebugScreen() && ClientState.stage() != Payloads.Status.STAGE_OPENED) {
 			readout(graphics, minecraft.font);
 		}
 		if (config.showBanner) {
@@ -228,13 +231,30 @@ public final class EywHud {
 	/** Pinned advancements, top right, moved down when status effect icons are there. */
 	private static void goals(final GuiGraphicsExtractor graphics, final Minecraft minecraft) {
 		ClientPrefs prefs = ClientPrefs.get();
-		if (prefs.pinned.isEmpty() || ClientState.rows.isEmpty()) {
-			return;
-		}
 		Font font = minecraft.font;
 		int width = 132;
 		int x = graphics.guiWidth() - width - 2;
 		int y = minecraft.player != null && !minecraft.player.getActiveEffects().isEmpty() ? 56 : 2;
+		// The call home sits above every goal the player chose, and is not theirs to dismiss: it goes when they arrive.
+		net.minecraft.core.BlockPos home = ClientState.home();
+		if (ClientState.stage() == Payloads.Status.STAGE_CALLED && home != null && minecraft.player != null) {
+			int far = (int)Math.hypot(minecraft.player.getX() - (home.getX() + 0.5), minecraft.player.getZ() - (home.getZ() + 0.5));
+			boolean here = minecraft.level != null && minecraft.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
+			String title = Component.translatable("eyw.home.title").getString();
+			String where = Component.translatable(here ? "eyw.home.mission" : "eyw.home.mission.elsewhere", far).getString();
+			// Wider than a goal when it has to be: this one line must never be cut short.
+			int missionWidth = Math.max(width, 24 + Math.max(font.width(title), font.width(where)) + 6);
+			int missionX = graphics.guiWidth() - missionWidth - 2;
+			graphics.fill(missionX, y, missionX + missionWidth, y + 26, 0x90000000);
+			graphics.fill(missionX, y, missionX + 2, y + 26, PILL_GOLD_LIGHT);
+			graphics.fakeItem(LECTERN, missionX + 5, y + 5);
+			graphics.text(font, title, missionX + 24, y + 4, PILL_GOLD_LIGHT, true);
+			graphics.text(font, where, missionX + 24, y + 15, WHITE, true);
+			y += 28;
+		}
+		if (prefs.pinned.isEmpty() || ClientState.rows.isEmpty()) {
+			return;
+		}
 		for (String id : prefs.pinned) {
 			Payloads.Row row = null;
 			for (Payloads.Row candidate : ClientState.rows) {
