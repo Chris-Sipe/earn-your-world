@@ -99,6 +99,28 @@ public class EywGameTest {
 			// Falling counts too: a source hung just inside, over a block that is outside, has nowhere to go.
 			helper.assertTrue(level.getBlockState(source.east().below()).isAir(), name + ": nor fall down the outside");
 		}
+		// A world from before the edge held liquid has old spills hanging outside it. They are cleared when their chunk loads.
+		for (ServerLevel level : new ServerLevel[] {overworld, nether}) {
+			int x = level == overworld ? cx : ncx;
+			int z = level == overworld ? cz : ncz;
+			String name = level.dimension().identifier().toString();
+			net.minecraft.world.level.block.Block liquid = level == overworld ? net.minecraft.world.level.block.Blocks.WATER : net.minecraft.world.level.block.Blocks.LAVA;
+			BlockPos spilled = new BlockPos(x + 11, level.getMaxY() - 40, z + 5);
+			BlockPos placed = spilled.south();
+			BlockPos inside = new BlockPos(x + 10, level.getMaxY() - 40, z + 5);
+			level.setBlock(spilled, liquid.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 8), 0);
+			level.setBlock(spilled.below(), liquid.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 8), 0);
+			level.setBlock(placed, liquid.defaultBlockState(), 0);
+			level.setBlock(inside, liquid.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 3), 0);
+			int drained = dev.eyw.EdgeLiquid.drain(level, level.getChunkAt(spilled));
+			helper.assertTrue(drained == 2 && level.getBlockState(spilled).isAir() && level.getBlockState(spilled.below()).isAir(),
+				name + ": liquid that flowed out before the edge held it should be cleared, cleared " + drained);
+			helper.assertTrue(level.getFluidState(placed).isSource(), name + ": a source somebody placed out there is theirs and stays");
+			helper.assertTrue(!level.getFluidState(inside).isEmpty(), name + ": flowing liquid inside the edge is left alone");
+			level.setBlock(placed, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 0);
+			level.setBlock(inside, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 0);
+		}
+
 		// A second pool on the edge, left alone, to see that growth sets it flowing again.
 		BlockPos held = new BlockPos(cx + 10, overworld.getMaxY() - 20, cz + 3);
 		overworld.setBlock(held.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 0);

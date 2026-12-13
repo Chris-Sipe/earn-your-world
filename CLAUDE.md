@@ -58,6 +58,8 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
 - `FlowingFluidMixin` makes the edge hold liquid: `FlowingFluid.canMaybePassThrough` answers no for a block outside the
   unlocked square (not in an opened world, not during world generation). `Revealer.wakeHeldLiquid` schedules a fluid tick
   for liquid in old-edge columns next to newly opened ones, since revealed blocks send no neighbour updates.
+- `EdgeLiquid` sweeps each chunk once after it loads and removes flowing (never source) liquid in columns outside the
+  square: spills from before the mixin never drain by themselves, because the liquid inside still feeds them.
 - `Border` keeps the vanilla world border of each affected dimension on the unlocked square, checked every server tick.
   `Effects` plays the growth chime and edge particles with vanilla packets.
 - `net/Sync` sends three payloads to clients that have the mod: `Status` (size and score), `Banner` (a step or a finished

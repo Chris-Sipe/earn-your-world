@@ -124,6 +124,30 @@ public class EywClientTest implements FabricClientGameTest {
 			});
 			context.waitTicks(30);
 			shot(context, "08-list");
+			// The scroll bar is the game's own, and is dragged like it: press on the handle, pull down, let go.
+			double[] handle = context.computeOnClient(client -> {
+				dev.eyw.client.EywScreen list = (dev.eyw.client.EywScreen)client.gui.screen();
+				double scale = client.getWindow().getScreenWidth() / (double)client.getWindow().getGuiScaledWidth();
+				return new double[] {(list.scrollBarX() + 3) * scale, (list.scrollBarY() + 8) * scale, scale};
+			});
+			context.getInput().setCursorPos(handle[0], handle[1]);
+			context.waitTicks(2);
+			context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			context.waitTicks(2);
+			context.getInput().moveCursor(0, 40 * handle[2]);
+			context.waitTicks(2);
+			context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			context.waitTicks(2);
+			double dragged = context.computeOnClient(client -> ((dev.eyw.client.EywScreen)client.gui.screen()).scrollAmount());
+			if (dragged < 40) {
+				throw new AssertionError("dragging the scroll bar's handle down should scroll the list, but it is at " + dragged);
+			}
+			shot(context, "08b-list-dragged");
+			context.getInput().moveCursor(0, 40 * handle[2]);
+			context.waitTicks(2);
+			if (context.computeOnClient(client -> ((dev.eyw.client.EywScreen)client.gui.screen()).scrollAmount()) != dragged) {
+				throw new AssertionError("the list should stop following the pointer once the button is let go");
+			}
 			context.runOnClient(client -> client.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
 			context.waitTicks(10);
 			shot(context, "09-pause-menu");

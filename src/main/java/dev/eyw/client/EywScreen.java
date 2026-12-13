@@ -38,6 +38,9 @@ public class EywScreen extends Screen {
 	/** Which build this is, so a tester can tell a fresh jar from a stale one. */
 	private static final String BUILD = FabricLoader.getInstance().getModContainer("eyw").map(mod -> "build " + mod.getMetadata().getVersion().getFriendlyString()).orElse("");
 	private static final int LIST_TOP = 84;
+	private static final int SCROLLBAR_WIDTH = 6;
+	private static final Identifier SCROLLER = Identifier.withDefaultNamespace("widget/scroller");
+	private static final Identifier SCROLLER_BACKGROUND = Identifier.withDefaultNamespace("widget/scroller_background");
 	/** Height of the "The Way Home" heading above the list's last two rows. */
 	private static final int HOME_HEADER = 26;
 	private static final int STAR_WIDTH = 16;
@@ -50,6 +53,7 @@ public class EywScreen extends Screen {
 	private Filter filter = Filter.REMAINING;
 	private String search = "";
 	private double scroll;
+	private boolean draggingBar;
 	private final Set<Identifier> expanded = new HashSet<>();
 	private List<Payloads.Row> visible = List.of();
 	/** Index in {@link #visible} of the first row of The Way Home, which always closes the list; its size when there is none. */
@@ -322,11 +326,33 @@ public class EywScreen extends Screen {
 		int total = this.totalHeight();
 		int view = bottom - LIST_TOP;
 		if (total > view) {
-			int barHeight = Math.max(16, view * view / total);
-			int barY = LIST_TOP + (int)((view - barHeight) * this.scroll / (total - view));
-			graphics.fill(left + width - 4, LIST_TOP, left + width, bottom, 0x60000000);
-			graphics.fill(left + width - 4, barY, left + width, barY + barHeight, 0xFFB0B0B0);
+			// The game's own scroll bar, as on its world and option lists.
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SCROLLER_BACKGROUND, this.scrollBarX(), LIST_TOP, SCROLLBAR_WIDTH, view);
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SCROLLER, this.scrollBarX(), this.scrollBarY(), SCROLLBAR_WIDTH, this.scrollerHeight());
 		}
+	}
+
+	private int maxScroll() {
+		return Math.max(0, this.totalHeight() - (this.listBottom() - LIST_TOP));
+	}
+
+	/** Sized as the game sizes its own: in proportion to what is in view, never under 32 high. */
+	private int scrollerHeight() {
+		int view = this.listBottom() - LIST_TOP;
+		return Math.max(Math.min(32, view), Math.min(view - 8, (int)((float)view * view / Math.max(1, this.totalHeight()))));
+	}
+
+	public int scrollBarX() {
+		return this.left() + this.contentWidth() - SCROLLBAR_WIDTH;
+	}
+
+	public int scrollBarY() {
+		int max = this.maxScroll();
+		return max == 0 ? LIST_TOP : LIST_TOP + (int)(this.scroll * (this.listBottom() - LIST_TOP - this.scrollerHeight()) / max);
+	}
+
+	public double scrollAmount() {
+		return this.scroll;
 	}
 
 	/** A row of The Way Home: no blocks to earn and no star to pin, and words of its own for where it stands. */
@@ -420,6 +446,16 @@ public class EywScreen extends Screen {
 			return true;
 		}
 		int left = this.left();
+		if (this.maxScroll() > 0 && event.x() >= this.scrollBarX() && event.x() <= this.scrollBarX() + SCROLLBAR_WIDTH && event.y() >= LIST_TOP && event.y() < this.listBottom()) {
+			this.draggingBar = true;
+			// A press on the track, off the handle, brings the handle's middle to the pointer.
+			if (event.y() < this.scrollBarY() || event.y() >= this.scrollBarY() + this.scrollerHeight()) {
+				int travel = this.listBottom() - LIST_TOP - this.scrollerHeight();
+				this.scroll = travel <= 0 ? 0 : (event.y() - LIST_TOP - this.scrollerHeight() / 2.0) * this.maxScroll() / travel;
+				this.clampScroll();
+			}
+			return true;
+		}
 		if (event.x() < left || event.x() >= left + this.contentWidth() - 6 || event.y() < LIST_TOP || event.y() >= this.listBottom()) {
 			return false;
 		}
@@ -441,6 +477,30 @@ public class EywScreen extends Screen {
 			y += height;
 		}
 		return false;
+	}
+
+	@Override
+	public boolean mouseDragged(final MouseButtonEvent event, final double dx, final double dy) {
+		if (!this.draggingBar) {
+			return super.mouseDragged(event, dx, dy);
+		}
+		// As the game does it: past either end goes to that end, otherwise the list moves by the pointer's share of the track.
+		if (event.y() < LIST_TOP) {
+			this.scroll = 0;
+		} else if (event.y() > this.listBottom()) {
+			this.scroll = this.maxScroll();
+		} else {
+			int travel = this.listBottom() - LIST_TOP - this.scrollerHeight();
+			this.scroll += dy * Math.max(1.0, this.maxScroll() / (double)Math.max(1, travel));
+			this.clampScroll();
+		}
+		return true;
+	}
+
+	@Override
+	public boolean mouseReleased(final MouseButtonEvent event) {
+		this.draggingBar = false;
+		return super.mouseReleased(event);
 	}
 
 	@Override

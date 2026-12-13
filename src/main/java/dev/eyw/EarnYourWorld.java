@@ -36,13 +36,16 @@ public class EarnYourWorld implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			Runtime.clear();
 			Revealer.clear();
+			EdgeLiquid.clear();
 			Sync.clear();
 			Effects.clear();
 			Homecoming.clear();
 		});
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> Revealer.onChunkLoad(level, chunk));
+		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> EdgeLiquid.onChunkLoad(level, chunk));
 		ServerChunkEvents.CHUNK_UNLOAD.register(Revealer::onChunkUnload);
 		ServerTickEvents.END_LEVEL_TICK.register(Revealer::tick);
+		ServerTickEvents.END_LEVEL_TICK.register(EdgeLiquid::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Border::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Effects::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Homecoming::tick);
