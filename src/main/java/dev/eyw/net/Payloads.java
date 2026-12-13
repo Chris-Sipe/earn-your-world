@@ -76,6 +76,8 @@ public final class Payloads {
 		implements CustomPacketPayload {
 		/** {@code blocks} of a finished advancement that is outside the count altogether, which is not the same as one already counted. */
 		public static final int NO_BLOCKS = -1;
+		/** In {@code blocks}: the edge was let go. Not a number of blocks but all of them. */
+		public static final int WHOLE_WORLD = -2;
 		public static final Type<Banner> TYPE = Payloads.id("banner");
 		public static final StreamCodec<RegistryFriendlyByteBuf, Banner> CODEC = StreamCodec.of((buf, v) -> {
 			ItemStackTemplate.STREAM_CODEC.encode(buf, v.icon);
@@ -190,26 +192,13 @@ public final class Payloads {
 		}
 	}
 
-	/** Opens the poem on a client that has the mod. {@code signatures} are ready to show, oldest first. A preview signs nothing. */
-	public record OpenPoem(boolean preview, int stage, List<String> signatures) implements CustomPacketPayload {
+	/** Opens the lectern's screen on a client that has the mod: the poem the first time, the menu after. A preview decides nothing. */
+	public record OpenPoem(boolean preview, int stage) implements CustomPacketPayload {
 		public static final Type<OpenPoem> TYPE = Payloads.id("open_poem");
 		public static final StreamCodec<RegistryFriendlyByteBuf, OpenPoem> CODEC = StreamCodec.of((buf, v) -> {
 			buf.writeBoolean(v.preview);
 			buf.writeVarInt(v.stage);
-			buf.writeVarInt(v.signatures.size());
-			for (String signature : v.signatures) {
-				buf.writeUtf(signature);
-			}
-		}, buf -> {
-			boolean preview = buf.readBoolean();
-			int stage = buf.readVarInt();
-			int n = buf.readVarInt();
-			List<String> signatures = new ArrayList<>();
-			for (int i = 0; i < n; i++) {
-				signatures.add(buf.readUtf());
-			}
-			return new OpenPoem(preview, stage, signatures);
-		});
+		}, buf -> new OpenPoem(buf.readBoolean(), buf.readVarInt()));
 
 		@Override
 		public Type<OpenPoem> type() {
@@ -217,7 +206,7 @@ public final class Payloads {
 		}
 	}
 
-	/** The choice and the name typed under it. The server checks both as if a stranger had sent them. */
+	/** The choice. {@code name} is no longer asked for and is sent empty; the server records the player's own. It checks both as if a stranger had sent them. */
 	public record SignPoem(boolean open, String name) implements CustomPacketPayload {
 		private static final int MAX_NAME = 256;
 		public static final Type<SignPoem> TYPE = Payloads.id("sign_poem");

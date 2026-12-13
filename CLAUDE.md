@@ -77,8 +77,10 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
 - `HomeLectern` owns the lectern and its book (a real written book, marked in its custom data, rewritten whenever the
   stage or the signatures change, re-placed every second if anything removed it). `PoemText` reads the poem from
   `en_us.json` on the server so the book and the client's `PoemScreen` share one text.
-- With the mod, using the lectern sends `OpenPoem` and the client shows `client/PoemScreen`; it sends `SignPoem` only
-  when the name is entered, and the server runs the same checks as `/eyw sign`. `client/HomeBeam` draws the beam from
+- With the mod, using the lectern sends `OpenPoem` and the client shows `client/PoemScreen`: the poem and two buttons
+  the first time, only the menu once somebody has chosen. Nothing is typed; opening is asked once more, then the screen
+  closes and `Sync.openedBanner` shows "Entire world unlocked" with the biggest growth effects. It sends `SignPoem`
+  (name empty, the server records the player's own; nothing shows the record) and the server runs the same checks as `/eyw sign`. `client/HomeBeam` draws the beam from
   the stage and lectern position carried in `Status`.
 - `eyw:where_it_all_started` and `minecraft:nether/fast_travel` are "outside the count" (`Homecoming.outsideTheCount`):
   no blocks, not in the totals shown, a section of their own in the list. `fast_travel` is still inside `Feasibility`'s
@@ -102,6 +104,7 @@ so each size contains the previous one.
 - Game tests share one world and one `EywState`. Ending tests use a detached `EywState` at the real centre, and must
   never really open the shared world; the one opening scenario runs as the tail of the growth test for that reason.
   Mock players stay in the player list after `discard()`, so move them far away first or they "arrive home" in a later test.
+- The poem scrolls on the frame clock (`PoemScreen.advance` from the render call), not in `tick()`: per-tick steps looked choppy.
 - The client game test holds Space to hurry the poem. Space held with no screen open makes a creative player fly off.
 - `runServer` pauses ticking after 60 s with nobody online (`pause-when-empty-seconds` in `run/server.properties`), so
   anything that needs ticks (liquid flowing, scheduled ticks) silently does nothing in a scripted check. It is set to -1 in
@@ -125,7 +128,7 @@ so each size contains the previous one.
 - The End is not affected.
 - The ending has been run by the client game test (call, return, poem, signing to keep) and opened on a real
   `runServer` world from the console. Nobody has played to it, a vanilla client has not clicked the book's last page,
-  and signing "open" through the poem screen has only been done in preview.
+  and the client test now opens the world through the menu for real.
 - The poem exists in English only. The lite datapack has no ending.
 - The lite datapack was tested from the server console (setup, growth, Nether border). It has not been tested with a real
   player earning advancements.

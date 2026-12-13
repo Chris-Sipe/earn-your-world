@@ -62,6 +62,11 @@ public final class ClientState {
 	}
 
 	public static void push(final Payloads.Banner banner) {
+		if (banner.blocks() == Payloads.Banner.WHOLE_WORLD) {
+			// The same gold glow and confetti as the biggest growth.
+			pulseMs = System.currentTimeMillis();
+			pulseGain = 100;
+		}
 		// A burst of steps on the same advancement updates the banner already there instead of queueing one each.
 		for (Shown shown : banners) {
 			if (!shown.banner.complete() && !banner.complete() && shown.banner.title().equals(banner.title())) {

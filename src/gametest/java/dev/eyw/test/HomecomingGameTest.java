@@ -284,7 +284,7 @@ public class HomecomingGameTest {
 		state.addSignature(new EywState.Signature("Ada", "2026-12-12", true));
 		state.setStage(EywState.Stage.OPENED);
 		helper.assertTrue(commands(dev.eyw.HomeLectern.book(state)).isEmpty(), "an opened world's book offers no choice");
-		helper.assertTrue(text(dev.eyw.HomeLectern.book(state)).contains("Ada"), "the book should carry the signatures");
+		helper.assertTrue(!text(dev.eyw.HomeLectern.book(state)).contains("Ada"), "the book no longer shows who chose: the record is kept in the save and the log only");
 		dev.eyw.HomeLectern.ensure(overworld, state);
 		helper.assertTrue(commands(((net.minecraft.world.level.block.entity.LecternBlockEntity)overworld.getBlockEntity(pos)).getBook()).isEmpty(), "the lectern's book should follow the stage");
 		state.setStage(EywState.Stage.RETURNED);

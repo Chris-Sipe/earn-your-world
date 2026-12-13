@@ -60,6 +60,16 @@ public final class Effects {
 			return;
 		}
 		int now = server.getTickCount();
+		fanfare(server, now, gained);
+		int waves = gained >= 50 ? 12 : gained >= 10 ? 9 : 7;
+		for (int wave = 0; wave < waves; wave++) {
+			int index = wave;
+			queue.add(new Later(now + wave * 4, () -> sparkleAll(server, index)));
+		}
+	}
+
+	/** The sounds of the world growing, heavier and longer the more was earned. */
+	private static void fanfare(final MinecraftServer server, final int now, final int gained) {
 		boolean medium = gained >= 10;
 		boolean big = gained >= 50;
 		boolean huge = gained >= 100;
@@ -90,20 +100,12 @@ public final class Effects {
 			queue.add(new Later(now + 5, () -> toAll(server, SoundEvents.TOTEM_USE, 0.45F, 1.1F)));
 			queue.add(new Later(now + 26, () -> toAll(server, SoundEvents.FIREWORK_ROCKET_TWINKLE, 1.0F, 1.2F)));
 		}
-
-		int waves = big ? 12 : medium ? 9 : 7;
-		for (int wave = 0; wave < waves; wave++) {
-			int index = wave;
-			queue.add(new Later(now + wave * 4, () -> sparkleAll(server, index)));
-		}
 	}
 
-	/** The edge letting go: a long low tone, then sparkles riding the edge outward for as long as it can be seen. */
+	/** The edge letting go: the sound of the biggest growth there is, then sparkles riding the edge outward for as long as it can be seen. */
 	public static void opened(final MinecraftServer server) {
 		int now = server.getTickCount();
-		toAll(server, SoundEvents.BEACON_DEACTIVATE, 1.6F, 0.6F);
-		toAll(server, SoundEvents.BELL_RESONATE, 2.0F, 0.6F);
-		queue.add(new Later(now + 10, () -> toAll(server, SoundEvents.END_PORTAL_SPAWN, 0.5F, 1.2F)));
+		fanfare(server, now, 100);
 		for (int wave = 0; wave < 16; wave++) {
 			int index = wave;
 			queue.add(new Later(now + wave * 4, () -> sparkleAll(server, index)));

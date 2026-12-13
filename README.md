@@ -85,16 +85,16 @@ When every advancement this world can reach has been earned, a beam of light ris
 mission pins itself to the screen: **return to your first block**. It cannot be unpinned. It goes when somebody gets
 there.
 
-A lectern stands on that block from then on. It cannot be broken and its book cannot be taken. Using it plays a short
-poem that stops on two lines, and you pick one and sign your name:
+A lectern stands on that block from then on. It cannot be broken and its book cannot be taken. The first time, using it plays a short
+poem that stops on two buttons. After that it shows only the buttons:
 
 - **Keep this world your own.** Nothing changes. The world stays the size you earned.
 - **Let the edge go.** The border is removed and the rest of the world is revealed, outward from the lectern. From
   then on it is ordinary Minecraft, and Subspace Bubble can finally be earned. This cannot be undone.
 
-Keeping is never final: the book stays, and anyone can come back and sign the other way. The choice belongs to the
+Keeping is never final: the lectern stays, and anyone can come back and choose the other way. The choice belongs to the
 world, not to a player. On a server the first player home completes the return for everyone, any player at the lectern
-may sign, and the book keeps every signature.
+may choose.
 
 The two advancements of the ending, Where It All Started and Subspace Bubble, sit in a section of their own at the
 bottom of the list and are not part of the count. Players without the mod see a column of sparks in place of the beam
@@ -133,7 +133,7 @@ For trying out the ending without playing a whole world (operators; `/eyw status
 | `/eyw home` | Sends the call home without earning anything |
 | `/eyw home tp` | Takes you to the first block |
 | `/eyw home reset` | Back to before the call: beam, mission, lectern and signatures are removed. Refused once the world has been opened |
-| `/eyw poem`, `/eyw poem again`, `/eyw poem opened` | Plays the poem as a preview. Choosing and signing in a preview changes nothing |
+| `/eyw poem`, `/eyw poem again`, `/eyw poem opened` | Plays the poem as a preview. Choosing in a preview changes nothing |
 | `/eyw home open` | Opens the world from anywhere, signed with the name of whoever ran it ("Server" from the console). Owners only. Cannot be undone |
 
 Copy the save before choosing "Let the edge go" in a world you care about.

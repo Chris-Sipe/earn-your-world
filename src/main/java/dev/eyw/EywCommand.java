@@ -79,7 +79,7 @@ public final class EywCommand {
 						)
 				)
 				.then(
-					// The poem screen as a preview, for looking at: whatever is chosen and signed in it changes nothing.
+					// The lectern's screen as a preview, for looking at: whatever is chosen in it changes nothing.
 					Commands.literal("poem")
 						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 						.executes(c -> poem(c.getSource(), dev.eyw.EywState.Stage.CALLED))
@@ -294,10 +294,7 @@ public final class EywCommand {
 			source.sendFailure(Component.literal("The poem screen needs the mod on your own game. The book on the lectern holds the same words."));
 			return 0;
 		}
-		// The later readings show who signed; a preview has nobody, so it borrows the reader's name.
-		java.util.List<String> signatures = stage == dev.eyw.EywState.Stage.CALLED ? java.util.List.of()
-			: java.util.List.of("— " + player.getName().getString() + ", " + java.time.LocalDate.now() + ", " + (stage == dev.eyw.EywState.Stage.OPENED ? "opened" : "kept"));
-		Homecoming.showPoem(player, true, stage, signatures);
+		Homecoming.showPoem(player, true, stage);
 		return 1;
 	}
 

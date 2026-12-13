@@ -50,7 +50,7 @@ public final class HomeLectern {
 				return InteractionResult.PASS;
 			}
 			if (hand == InteractionHand.MAIN_HAND) {
-				Homecoming.showPoem(reader, false, state.stage(), signatureLines(state));
+				Homecoming.showPoem(reader, false, state.stage());
 			}
 			return InteractionResult.SUCCESS;
 		});
@@ -123,23 +123,10 @@ public final class HomeLectern {
 		return markOf(stack) != null;
 	}
 
-	/** Everyone who has signed, oldest first, as the book and the poem screen show them. */
-	public static List<String> signatureLines(final EywState state) {
-		List<String> lines = new ArrayList<>();
-		for (EywState.Signature signature : state.signatures()) {
-			lines.add("— " + signature.name() + ", " + signature.date() + ", " + (signature.open() ? "opened" : "kept"));
-		}
-		return lines;
-	}
-
 	/** The book as it reads at this point of the ending. */
 	public static ItemStack book(final EywState state) {
 		EywState.Stage stage = state.stage();
 		List<String> lines = new ArrayList<>(PoemText.lines(stage == EywState.Stage.OPENED ? "opened" : stage == EywState.Stage.KEPT ? "again" : "opening"));
-		if (!state.signatures().isEmpty()) {
-			lines.add("");
-			lines.addAll(signatureLines(state));
-		}
 		List<Filterable<Component>> pages = new ArrayList<>();
 		MutableComponent page = Component.empty();
 		int rows = 0;

@@ -108,6 +108,21 @@ public final class Sync {
 	}
 
 	/** An advancement was finished. {@code blocks} is 0 when it had already been counted for this world. */
+	/** The banner for letting the edge go, for everyone online: the same one a growth gets, saying the whole world is unlocked. */
+	public static void openedBanner(final MinecraftServer server) {
+		AdvancementHolder holder = server.getAdvancements().get(dev.eyw.Homecoming.ADVANCEMENT);
+		DisplayInfo display = holder == null ? null : holder.value().display().orElse(null);
+		if (display == null) {
+			return;
+		}
+		Payloads.Banner banner = new Payloads.Banner(display.icon(), net.minecraft.network.chat.Component.translatable("eyw.home.banner.opened"), Payloads.FRAME_CHALLENGE, true, 1, 1, Payloads.Banner.WHOLE_WORLD, 0);
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (hasMod(player)) {
+				ServerPlayNetworking.send(player, banner);
+			}
+		}
+	}
+
 	/** The banner for coming home, for the player who was just given the advancement. It moves no numbers. */
 	public static void homeBanner(final ServerPlayer player, final DisplayInfo display) {
 		if (hasMod(player)) {

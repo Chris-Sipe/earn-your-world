@@ -53,9 +53,9 @@ public final class Homecoming {
 
 	public enum Refusal {
 		NOT_CALLED("Nothing has called you here yet."),
-		TOO_FAR("You have to be at the lectern on your first block to sign."),
+		TOO_FAR("You have to be at the lectern on your first block to choose."),
 		ALREADY_OPEN("This world is already open."),
-		TOO_SOON("You signed a moment ago.");
+		TOO_SOON("You chose a moment ago.");
 
 		public final String message;
 
@@ -183,8 +183,8 @@ public final class Homecoming {
 	}
 
 	/** Shows the poem to a player whose client has the screen for it. A preview is the same screen, and signs nothing. */
-	public static void showPoem(final ServerPlayer player, final boolean preview, final EywState.Stage stage, final List<String> signatures) {
-		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, new dev.eyw.net.Payloads.OpenPoem(preview, stage.ordinal(), signatures));
+	public static void showPoem(final ServerPlayer player, final boolean preview, final EywState.Stage stage) {
+		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, new dev.eyw.net.Payloads.OpenPoem(preview, stage.ordinal()));
 	}
 
 	/** Whether this player's client can show the poem screen; without it they read the lectern's book. */
@@ -250,11 +250,12 @@ public final class Homecoming {
 		Runtime.publishOpen(state, ring);
 		Revealer.markAllDirty();
 		Effects.opened(server);
+		Sync.openedBanner(server);
 		Component line = Component.translatableWithFallback("eyw.home.opened", "%s let the edge go. The world is open.", name);
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			player.sendSystemMessage(line);
 		}
-		EarnYourWorld.LOGGER.info("{} signed to open the world", name);
+		EarnYourWorld.LOGGER.info("{} opened the world", name);
 		Sync.sendStatusToAll(server);
 	}
 
