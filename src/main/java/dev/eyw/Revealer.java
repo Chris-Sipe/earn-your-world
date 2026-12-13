@@ -1,5 +1,6 @@
 package dev.eyw;
 
+import net.minecraft.core.Direction;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
@@ -201,6 +202,40 @@ public final class Revealer {
 		queue.work.sort((a, b) -> Long.compare(distanceSq(a, centerChunkX, centerChunkZ), distanceSq(b, centerChunkX, centerChunkZ)));
 	}
 
+	/**
+	 * Water and lava are held at the edge ({@code FlowingFluidMixin}). When the columns beyond it open, nothing tells
+	 * that liquid the wall has gone, because revealed blocks are placed without neighbour updates. So every liquid
+	 * block in a column of the old edge that borders a newly opened column is scheduled to look again.
+	 */
+	private static void wakeHeldLiquid(final ServerLevel level, final Region previous, final int baseX, final int baseZ, final int[] opening, final int openCount) {
+		LongOpenHashSet edge = new LongOpenHashSet();
+		for (int i = 0; i < openCount; i++) {
+			int x = baseX + (opening[i] & 15);
+			int z = baseZ + (opening[i] >> 4);
+			for (Direction side : Direction.Plane.HORIZONTAL) {
+				if (previous.contains(x + side.getStepX(), z + side.getStepZ())) {
+					edge.add(ChunkPos.pack(x + side.getStepX(), z + side.getStepZ()));
+				}
+			}
+		}
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		for (long column : edge) {
+			int x = ChunkPos.getX(column);
+			int z = ChunkPos.getZ(column);
+			LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+			if (chunk == null) {
+				continue;
+			}
+			int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
+			for (int y = chunk.getMinY(); y <= top; y++) {
+				FluidState fluid = chunk.getFluidState(pos.set(x, y, z));
+				if (!fluid.isEmpty()) {
+					level.scheduleTick(pos.immutable(), fluid.getType(), fluid.getType().getTickDelay(level));
+				}
+			}
+		}
+	}
+
 	private static long distanceSq(final long packed, final int cx, final int cz) {
 		long dx = ChunkPos.getX(packed) - cx;
 		long dz = ChunkPos.getZ(packed) - cz;
@@ -298,6 +333,7 @@ public final class Revealer {
 				}
 				level.updateNeighborsAt(fixed, now.getBlock());
 			}
+			wakeHeldLiquid(level, previous, baseX, baseZ, opening, openCount);
 		}
 
 		List<CompoundTag> keptBlockEntities = new ArrayList<>();

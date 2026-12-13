@@ -83,6 +83,28 @@ public class EywGameTest {
 			helper.assertTrue(solidBlocks(level, x, z - 11) == 0, name + ": -11 should still be void at side 21");
 		}
 
+		// Water and lava stop at the edge as if it were a wall: nothing pours into the void.
+		for (ServerLevel level : new ServerLevel[] {overworld, nether}) {
+			int x = level == overworld ? cx : ncx;
+			int z = level == overworld ? cz : ncz;
+			String name = level.dimension().identifier().toString();
+			net.minecraft.world.level.block.Block liquid = level == overworld ? net.minecraft.world.level.block.Blocks.WATER : net.minecraft.world.level.block.Blocks.LAVA;
+			// Sitting on the edge column, one block above the highest thing in it, with open air on every side.
+			BlockPos source = new BlockPos(x + 10, level.getMaxY() - 20, z - 3);
+			level.setBlock(source.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 0);
+			level.setBlock(source, liquid.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE);
+			level.getFluidState(source).tick(level, source, level.getBlockState(source));
+			helper.assertTrue(!level.getFluidState(source.west()).isEmpty(), name + ": liquid on the edge should still flow inward");
+			helper.assertTrue(level.getBlockState(source.east()).isAir(), name + ": liquid on the edge should not flow out over it, found " + level.getBlockState(source.east()));
+			// Falling counts too: a source hung just inside, over a block that is outside, has nowhere to go.
+			helper.assertTrue(level.getBlockState(source.east().below()).isAir(), name + ": nor fall down the outside");
+		}
+		// A second pool on the edge, left alone, to see that growth sets it flowing again.
+		BlockPos held = new BlockPos(cx + 10, overworld.getMaxY() - 20, cz + 3);
+		overworld.setBlock(held.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 0);
+		overworld.setBlock(held, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE);
+		helper.assertTrue(!overworld.getFluidTicks().hasScheduledTick(held, net.minecraft.world.level.material.Fluids.WATER), "the held pool starts with nothing scheduled");
+
 		// The border is still smaller than a chunk, yet mobs must be able to spawn in the chunk it sits in.
 		dev.eyw.Border.tick(server);
 		net.minecraft.world.level.border.WorldBorder border = overworld.getWorldBorder();
@@ -99,6 +121,8 @@ public class EywGameTest {
 		helper.assertTrue(!centre.hasAttached(ChunkStash.TYPE), "a fully revealed chunk should drop its stash");
 		helper.assertTrue(solidBlocks(overworld, cx + 90, cz) > 0, "+90 should be revealed at side 201");
 		helper.assertTrue(solidBlocks(overworld, cx + 101, cz) == 0, "+101 should still be void at side 201");
+		helper.assertTrue(overworld.getFluidTicks().hasScheduledTick(held, net.minecraft.world.level.material.Fluids.WATER),
+			"water that was held at the old edge should be told to flow once the world has grown past it");
 
 		// A chunk first generated after the area has grown is carved against the current size.
 		helper.assertTrue(solidBlocks(overworld, cx + 97, cz + 97) > 0, "a late-generated chunk inside the square should have terrain");

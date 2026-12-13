@@ -55,6 +55,9 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
   advancement needs; each need becomes a minimum world side (blocks counted from stashed terrain, structures and biomes
   from the generator); a greedy pass then simulates the run. The `feasibilityTableMatchesTheGame` test fails if the table
   names an advancement, block, structure or biome the game does not have, so run it after a game update.
+- `FlowingFluidMixin` makes the edge hold liquid: `FlowingFluid.canMaybePassThrough` answers no for a block outside the
+  unlocked square (not in an opened world, not during world generation). `Revealer.wakeHeldLiquid` schedules a fluid tick
+  for liquid in old-edge columns next to newly opened ones, since revealed blocks send no neighbour updates.
 - `Border` keeps the vanilla world border of each affected dimension on the unlocked square, checked every server tick.
   `Effects` plays the growth chime and edge particles with vanilla packets.
 - `net/Sync` sends three payloads to clients that have the mod: `Status` (size and score), `Banner` (a step or a finished
@@ -100,6 +103,9 @@ so each size contains the previous one.
   never really open the shared world; the one opening scenario runs as the tail of the growth test for that reason.
   Mock players stay in the player list after `discard()`, so move them far away first or they "arrive home" in a later test.
 - The client game test holds Space to hurry the poem. Space held with no screen open makes a creative player fly off.
+- `runServer` pauses ticking after 60 s with nobody online (`pause-when-empty-seconds` in `run/server.properties`), so
+  anything that needs ticks (liquid flowing, scheduled ticks) silently does nothing in a scripted check. It is set to -1 in
+  `run/`; set it again if that folder is recreated.
 - The game test world is flat. Anything that depends on real terrain (springs, ores, structures) needs `runServer`;
   with no player online, `forceload add` around the centre is what makes chunks reach LIGHT and get carved.
 
