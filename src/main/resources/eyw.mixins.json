@@ -19,6 +19,8 @@
 		"requireAnnotations": true
 	},
 	"client": [
-		"client.ClientAdvancementsMixin"
+		"client.ClientAdvancementsMixin",
+		"client.DebugEntryLookingAtMixin",
+		"client.DebugEntryPositionMixin"
 	]
 }

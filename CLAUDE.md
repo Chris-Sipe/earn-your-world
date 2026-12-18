@@ -67,6 +67,8 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
 - `client/` is the only client code: `EywHud` (banner and readout), `EywScreen` (the list, key J), `ClientState`. The client
   mixin drops the vanilla advancement toast while the banner is on. Banner timing uses the wall clock, and the client game
   test runs ticks faster than real time, so screenshots catch banners mid-animation; that is not a bug.
+- `client/ShownCoords` makes F3 count from the centre (Nether: centre / 8, End: untouched), through mixins on
+  `DebugEntryPosition` and `DebugEntryLookingAt`. Display only: commands, packets and saves keep true coordinates.
 - `Runtime` holds an immutable snapshot of centre and size for generation worker threads. Everything else is server-thread only.
   `Runtime.limiting()` is false once a world has been opened; everything that restricts the world (carving, border, spawn
   mixins, leaf decay, growth) asks it rather than `Runtime.state(...) != null`.

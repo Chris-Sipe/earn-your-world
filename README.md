@@ -150,6 +150,9 @@ With the mod installed on your own game (it always is in singleplayer):
 - Click the star on a row to keep it on screen as a goal (up to three), top right.
 - **Hints** (off by default) adds whether this world is big enough yet for each advancement and what it is waiting for.
   The sizes are for your world and seed, measured edge to edge like the readout.
+- **F3 counts from your first block.** The block you started on reads 0, 0, and so does the matching spot in the Nether.
+  The true position follows in brackets on the Block line; commands such as `/tp` and seed map sites use the true one.
+  The End is unchanged, and the numbers stay this way after a world is opened.
 
 Players on a server who do not have the mod get chat messages instead.
 

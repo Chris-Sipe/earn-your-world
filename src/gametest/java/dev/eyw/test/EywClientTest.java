@@ -44,6 +44,25 @@ public class EywClientTest implements FabricClientGameTest {
 			context.waitTicks(40);
 			shot(context, "01-spawn-first-person");
 
+			// F3 counts from the first block: it is 0, 0 here and in the Nether, and the End is left alone.
+			String f3Lines = context.computeOnClient(client -> {
+				int nx = dev.eyw.client.ShownCoords.offsetX(net.minecraft.world.level.Level.NETHER);
+				int nz = dev.eyw.client.ShownCoords.offsetZ(net.minecraft.world.level.Level.NETHER);
+				int ex = dev.eyw.client.ShownCoords.offsetX(net.minecraft.world.level.Level.END);
+				if (nx != Math.floorDiv(x, 8) || nz != Math.floorDiv(z, 8) || ex != 0) {
+					throw new AssertionError("Nether offset should be the centre / 8 and the End's 0, got " + nx + " " + nz + " and " + ex);
+				}
+				return String.join("|", dev.eyw.client.ShownCoords.positionLines(net.minecraft.world.level.Level.OVERWORLD, x + 0.5, 70, z + 0.5));
+			});
+			String wanted = "XYZ: 0.500 / 70.00000 / 0.500|Block: 0 70 0" + (x == 0 && z == 0 ? "" : " (true " + x + " 70 " + z + ")");
+			if (!f3Lines.equals(wanted)) {
+				throw new AssertionError("F3 at the first block should read \"" + wanted + "\", got \"" + f3Lines + "\"");
+			}
+			context.runOnClient(client -> client.debugEntries.setOverlayVisible(true));
+			context.waitTicks(5);
+			shot(context, "01b-f3-from-home");
+			context.runOnClient(client -> client.debugEntries.setOverlayVisible(false));
+
 			// Gallery shots: no HUD, no command echo.
 			context.runOnClient(client -> client.gui.hud.toggle());
 			server.runCommand("gamerule send_command_feedback false");
