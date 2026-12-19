@@ -109,10 +109,17 @@ public final class Plants {
 		chunk.markUnsaved();
 	}
 
-	/** Turns the first caged iron golem of an outpost into two allays, unless the world already has allays. */
+	/**
+	 * Makes sure the world has two allays: the first caged iron golem of an outpost becomes two, and a cage the world
+	 * made with a single allay gets a second, unless the world already has its pair.
+	 */
 	public static void swapAllays(final List<CompoundTag> entities, final boolean inOutpost, final Set<String> seen) {
-		if (entities.stream().anyMatch(tag -> tag.getStringOr("id", "").equals("minecraft:allay"))) {
-			seen.add(ALLAY);
+		List<CompoundTag> natural = entities.stream().filter(tag -> tag.getStringOr("id", "").equals("minecraft:allay")).toList();
+		if (!natural.isEmpty()) {
+			if (seen.add(ALLAY) && natural.size() < 2) {
+				ListTag at = natural.getFirst().getListOrEmpty("Pos");
+				entities.add(allay(at.getDoubleOr(0, 0.0) + 0.4, at.getDoubleOr(1, 0.0), at.getDoubleOr(2, 0.0) + 0.4));
+			}
 			return;
 		}
 		if (!inOutpost || seen.contains(ALLAY)) {

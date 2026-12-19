@@ -31,7 +31,7 @@ First release, for Minecraft Java 26.3 on Fabric.
 - Players without the mod get a column of sparks for the beam and the poem as a written book with the two choices on its last page.
 - `/eyw finish`, `/eyw home`, `/eyw home tp`, `/eyw home reset` and `/eyw poem` for trying the ending out.
 - Luck no longer decides whether a world can be finished: rare items that advancements need (the Silence trim and five other trims, the heavy core, an enchanted golden apple, sniffer eggs) are certain within a few chests, vaults, kills or brushed blocks. The README lists each one.
-- A world whose deep dark has no shrieker or catalyst gets one of each on its first sculk patch, and the first outpost cage with an iron golem holds two allays, if the world made none of its own.
+- A world whose deep dark has no shrieker or catalyst gets one of each on its first sculk patch, and the first outpost cage with an iron golem holds two allays (a cage with one allay gets a second), if the world has no pair of its own. A mansion no longer counts as a source of allays, since most have none.
 - The check for what a world can reach is stricter: sparse jungle no longer counts as jungle, dolphins need a temperate or warm ocean, strays need a snowy biome, and it now looks for buried treasure with a map source, a mineshaft, rabbits, a warped forest for breeding striders, an outpost that really has a cage, and real sculk. Deep dark, lush caves, jungle, mushroom fields and oceans must be more than a sliver.
 
 Known limits: leaving the Nether through a portal far from the centre can put you outside the revealed area.

@@ -189,11 +189,18 @@ public class NudgeGameTest {
 		Plants.swapAllays(second, true, seen);
 		helper.assertTrue(second.getFirst().getStringOr("id", "").equals("minecraft:iron_golem"), "one cage of allays is enough");
 
-		// Allays the world made by itself count, and then no golem is swapped.
+		// A pair the world made by itself counts, and then no golem is swapped.
 		Set<String> natural = new HashSet<>();
-		List<CompoundTag> cage = new ArrayList<>(List.of(entity("minecraft:allay", 1.0, 70.0, 1.0), entity("minecraft:iron_golem", 5.0, 70.0, 5.0)));
+		List<CompoundTag> cage = new ArrayList<>(List.of(
+			entity("minecraft:allay", 1.0, 70.0, 1.0), entity("minecraft:allay", 1.5, 70.0, 1.0), entity("minecraft:iron_golem", 5.0, 70.0, 5.0)));
 		Plants.swapAllays(cage, true, natural);
-		helper.assertTrue(natural.contains(Plants.ALLAY) && cage.size() == 2, "a natural allay cage should be noticed and nothing changed");
+		helper.assertTrue(natural.contains(Plants.ALLAY) && cage.size() == 3, "a natural pair of allays should be noticed and nothing changed");
+
+		// A cage the world made with one allay gets a second, since two are needed.
+		Set<String> lone = new HashSet<>();
+		List<CompoundTag> single = new ArrayList<>(List.of(entity("minecraft:allay", 1.0, 70.0, 1.0)));
+		Plants.swapAllays(single, true, lone);
+		helper.assertTrue(single.stream().filter(tag -> tag.getStringOr("id", "").equals("minecraft:allay")).count() == 2, "a single natural allay should be given a partner");
 		helper.succeed();
 	}
 
