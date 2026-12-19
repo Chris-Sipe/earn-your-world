@@ -47,7 +47,7 @@
     "dolphins": ["biome:minecraft:ocean|biome:minecraft:deep_ocean|biome:minecraft:lukewarm_ocean|biome:minecraft:deep_lukewarm_ocean|biome:minecraft:warm_ocean"],
     "conduit": ["structure:minecraft:buried_treasure", "structure:#minecraft:shipwreck|structure:#minecraft:ocean_ruin"],
     "cave_spiders": ["structure:#minecraft:mineshaft"],
-    "allays": ["piece:minecraft:pillager_outpost:cage"],
+    "allays": ["outpost"],
     "rabbits": ["biome:minecraft:desert|biome:minecraft:snowy_plains|biome:minecraft:ice_spikes|biome:#minecraft:is_taiga|biome:minecraft:meadow|biome:minecraft:cherry_grove|biome:minecraft:grove|biome:minecraft:snowy_slopes|biome:minecraft:flower_forest"],
     "enchanted_apple": ["cave_spiders|trial|ancient_city|mansion|bastion|structure:minecraft:desert_pyramid|structure:#minecraft:ruined_portal"],
     "fish_water": ["biome:#minecraft:is_ocean|biome:#minecraft:is_river"],

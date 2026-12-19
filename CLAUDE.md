@@ -64,7 +64,8 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
   of its kind a player opens, brushes or kills for; counts live in `EywState.tips`. Rolls with no player in the context
   (a vault choosing its display item, `Feasibility` rolling suspicious sand) are ignored.
 - `Plants` runs at the top of `Carver.carve`: the first sculk patch without a shrieker or catalyst gets one, and the
-  first caged outpost golem becomes two allays, unless the world already has its own. Generation threads share a
+  first caged outpost golem becomes two allays (an outpost without a golem or allay cage gets them in its watchtower,
+  from the start chunk), unless the world already has its own. Generation threads share a
   concurrent set; the server tick copies it into `EywState.tips` (`has_shrieker`, `has_catalyst`, `has_allay`).
 - `Border` keeps the vanilla world border of each affected dimension on the unlocked square, checked every server tick.
   `Effects` plays the growth chime and edge particles with vanilla packets.
@@ -131,7 +132,7 @@ so each size contains the previous one.
   `brush_loot`, `piece` and `sculk` generate what is in reach and look (full analysis only; the quick form and
   `SeedScout` still go by the structure or biome).
 - `eyw/seeds.json` was verified before the stricter table (real jungle, dolphin oceans, buried treasure, mineshaft,
-  outpost cage, sculk, biome patch size). It needs a fresh sweep; some listed seeds may no longer pass.
+  any outpost, sculk, biome patch size). It needs a fresh sweep; some listed seeds may no longer pass.
 - `Tips` has been tested through the loot event with a mock player, not by opening real chests, vaults or killing an
   elder guardian in play. `Plants` has been tested on a hand-made chunk, not seen in a generated world.
 - With easy start off the search still takes the nearest column with wood, which is usually a tree as well.

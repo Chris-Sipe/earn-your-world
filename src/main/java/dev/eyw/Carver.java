@@ -1,5 +1,6 @@
 package dev.eyw;
 
+import java.util.function.Function;
 import net.minecraft.world.ticks.SavedTick;
 import net.minecraft.world.ticks.ProtoChunkTicks;
 import java.util.LinkedHashSet;
@@ -39,7 +40,9 @@ public final class Carver {
 		Heightmap.Types.MOTION_BLOCKING, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Heightmap.Types.OCEAN_FLOOR, Heightmap.Types.WORLD_SURFACE
 	);
 
-	public static void carve(final ServerLevel level, final ThreadedLevelLightEngine lightEngine, final ChunkAccess access) {
+	public static void carve(
+		final ServerLevel level, final ThreadedLevelLightEngine lightEngine, final ChunkAccess access, final Function<ChunkPos, ChunkAccess> neighbours
+	) {
 		Runtime.Snapshot snapshot = Runtime.snapshot();
 		if (snapshot == null || !(access instanceof ProtoChunk chunk) || access instanceof ImposterProtoChunk) {
 			return;
@@ -51,7 +54,7 @@ public final class Carver {
 			return;
 		}
 
-		Plants.apply(level, chunk);
+		Plants.apply(level, chunk, neighbours);
 
 		int baseX = chunkPos.getMinBlockX();
 		int baseZ = chunkPos.getMinBlockZ();

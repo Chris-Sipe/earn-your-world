@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
@@ -12,6 +14,7 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SculkShriekerBlock;
@@ -19,8 +22,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 /**
  * The three things a world gets one of if it did not make its own, added to terrain before it is hidden.
@@ -28,7 +35,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
  * <p>A patch of deep dark does not always hold a shrieker (the only source of Darkness, and enough for Sneak 100) or a
  * catalyst (It Spreads), and a pillager outpost's cage usually holds an iron golem, not the allays two advancements
  * need. The first sculk patch generated without a shrieker or catalyst gets one, and the first caged outpost golem
- * becomes two allays, unless the world has already made its own. Called from {@link Carver}, so on generation threads;
+ * becomes two allays (an outpost without such a cage keeps two in its watchtower), unless the world has already made its own. Called from {@link Carver}, so on generation threads;
  * what the world has is kept in a concurrent set and copied to {@link EywState} on the server thread.
  */
 public final class Plants {
@@ -42,13 +49,91 @@ public final class Plants {
 	private static final Set<String> seen = ConcurrentHashMap.newKeySet();
 
 	/** From {@link Carver}, before the chunk's terrain is copied away. */
-	static void apply(final ServerLevel level, final ProtoChunk chunk) {
+	static void apply(final ServerLevel level, final ProtoChunk chunk, final Function<ChunkPos, ChunkAccess> neighbours) {
 		if (level.dimension() != Level.OVERWORLD || !Runtime.limiting()) {
 			return;
 		}
 		plantSculk(chunk, seen);
 		Structure outpost = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(BuiltinStructures.PILLAGER_OUTPOST);
-		swapAllays(chunk.getEntities(), outpost != null && !chunk.getReferencesForStructure(outpost).isEmpty(), seen);
+		if (outpost == null) {
+			return;
+		}
+		LongSet starts = chunk.getReferencesForStructure(outpost);
+		swapAllays(chunk.getEntities(), !starts.isEmpty(), seen);
+		for (long at : starts) {
+			if (seen.contains(ALLAY)) {
+				return;
+			}
+			ChunkAccess holder = neighbours.apply(new ChunkPos(ChunkPos.getX(at), ChunkPos.getZ(at)));
+			StructureStart start = holder == null ? null : holder.getStartForStructure(outpost);
+			if (start != null && start.isValid()) {
+				towerAllays(chunk, start, seen);
+			}
+		}
+	}
+
+	/**
+	 * An outpost with no cage that holds a golem or allays keeps two allays in its watchtower instead. Outposts that
+	 * have such a cage are left to {@link #swapAllays}, which sees the cage's own chunk. Only the chunk that holds the
+	 * middle of the tower acts, so it happens once.
+	 */
+	private static void towerAllays(final ProtoChunk chunk, final StructureStart start, final Set<String> seen) {
+		BoundingBox tower = null;
+		for (StructurePiece piece : start.getPieces()) {
+			String name = piece instanceof PoolElementStructurePiece pool ? pool.getElement().toString() : "";
+			if (name.contains("feature_cage1") || name.contains("cage_with_allays")) {
+				return;
+			}
+			if (name.contains("watchtower")) {
+				tower = piece.getBoundingBox();
+			}
+		}
+		if (tower == null
+			|| chunk.getPos().x() != SectionPos.blockToSectionCoord(tower.getCenter().getX())
+			|| chunk.getPos().z() != SectionPos.blockToSectionCoord(tower.getCenter().getZ())) {
+			return;
+		}
+		BlockPos spot = roomIn(chunk, tower);
+		if (spot != null && seen.add(ALLAY)) {
+			chunk.getEntities().add(allay(spot.getX() + 0.3, spot.getY(), spot.getZ() + 0.3));
+			chunk.getEntities().add(allay(spot.getX() + 0.7, spot.getY(), spot.getZ() + 0.7));
+			chunk.markUnsaved();
+			EarnYourWorld.LOGGER.info("Two allays placed in the outpost watchtower at {}", spot);
+		}
+	}
+
+	/** The highest roofed floor space inside the box that lies in this chunk, nearest the box's middle. */
+	public static BlockPos roomIn(final ChunkAccess chunk, final BoundingBox box) {
+		int minX = Math.max(box.minX() + 1, chunk.getPos().getMinBlockX());
+		int maxX = Math.min(box.maxX() - 1, chunk.getPos().getMaxBlockX());
+		int minZ = Math.max(box.minZ() + 1, chunk.getPos().getMinBlockZ());
+		int maxZ = Math.min(box.maxZ() - 1, chunk.getPos().getMaxBlockZ());
+		BlockPos middle = box.getCenter();
+		BlockPos best = null;
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+		for (int x = minX; x <= maxX; x++) {
+			for (int z = minZ; z <= maxZ; z++) {
+				boolean roofed = false;
+				for (int y = box.maxY(); y > box.minY(); y--) {
+					boolean air = chunk.getBlockState(at.set(x, y, z)).isAir();
+					if (!air) {
+						roofed = true;
+						continue;
+					}
+					if (!roofed || !chunk.getBlockState(at.set(x, y + 1, z)).isAir()
+						|| !chunk.getBlockState(at.set(x, y - 1, z)).isSolid()) {
+						continue;
+					}
+					BlockPos found = new BlockPos(x, y, z);
+					if (best == null || found.getY() > best.getY()
+						|| found.getY() == best.getY() && found.distSqr(middle) < best.distSqr(middle)) {
+						best = found;
+					}
+					break;
+				}
+			}
+		}
+		return best;
 	}
 
 	/** Gives a sculk patch a shrieker and a catalyst if this world has not got them yet. */
@@ -122,7 +207,7 @@ public final class Plants {
 			}
 			return;
 		}
-		if (!inOutpost || seen.contains(ALLAY)) {
+		if (!inOutpost) {
 			return;
 		}
 		for (int i = 0; i < entities.size(); i++) {
@@ -134,6 +219,7 @@ public final class Plants {
 				double z = at.getDoubleOr(2, 0.0);
 				entities.set(i, allay(x - 0.3, y, z - 0.3));
 				entities.add(allay(x + 0.3, y, z + 0.3));
+				EarnYourWorld.LOGGER.info("Two allays placed in an outpost cage at {}, {}, {}", (int) x, (int) y, (int) z);
 				return;
 			}
 		}

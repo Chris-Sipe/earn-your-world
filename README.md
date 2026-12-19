@@ -137,8 +137,8 @@ need, nothing more is touched.
 | Sniffer eggs | the 2nd and 4th suspicious sand brushed in warm ocean ruins |
 
 Three things are placed, once per world and only if the world did not make its own: a sculk shrieker and a sculk
-catalyst on the first patch of sculk in the deep dark, and two allays in place of the iron golem in the first
-pillager outpost cage (or a second allay where a cage came with only one). They go into terrain that is still hidden, the first time it is generated, so a world made
+catalyst on the first patch of sculk in the deep dark, and two allays at the first pillager outpost: in place of
+the iron golem in its cage, as a second where a cage came with only one, or in the watchtower where there is no such cage. They go into terrain that is still hidden, the first time it is generated, so a world made
 before this version only gets them in parts nobody has been near yet.
 
 All of this stops once a world has been opened at the end.

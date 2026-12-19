@@ -5,6 +5,7 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.server.level.GenerationChunkHolder;
 import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.status.ChunkStatusTasks;
 import net.minecraft.world.level.chunk.status.ChunkStep;
 import net.minecraft.world.level.chunk.status.WorldGenContext;
@@ -23,6 +24,11 @@ public class ChunkStatusTasksMixin {
 		final ChunkAccess chunk,
 		final CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir
 	) {
-		Carver.carve(context.level(), context.lightEngine(), chunk);
+		Carver.carve(context.level(), context.lightEngine(), chunk, pos -> {
+			if (pos.equals(chunk.getPos())) {
+				return chunk;
+			}
+			return chunks.contains(pos.x(), pos.z()) ? chunks.get(pos.x(), pos.z()).getChunkIfPresentUnchecked(ChunkStatus.STRUCTURE_STARTS) : null;
+		});
 	}
 }

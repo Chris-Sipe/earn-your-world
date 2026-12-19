@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -201,6 +202,31 @@ public class NudgeGameTest {
 		List<CompoundTag> single = new ArrayList<>(List.of(entity("minecraft:allay", 1.0, 70.0, 1.0)));
 		Plants.swapAllays(single, true, lone);
 		helper.assertTrue(single.stream().filter(tag -> tag.getStringOr("id", "").equals("minecraft:allay")).count() == 2, "a single natural allay should be given a partner");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void towerAllaysGoOnARoofedFloor(final GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ProtoChunk chunk = new ProtoChunk(new ChunkPos(4010, 4010), UpgradeData.EMPTY, level, PalettedContainerFactory.create(level.registryAccess()), null);
+		int baseX = chunk.getPos().getMinBlockX();
+		int baseZ = chunk.getPos().getMinBlockZ();
+		// A tower: floors at 70 and 80, a roof at 86, nothing else.
+		for (int x = 2; x < 13; x++) {
+			for (int z = 2; z < 13; z++) {
+				for (int y : new int[] {70, 80, 86}) {
+					chunk.setBlockState(new BlockPos(baseX + x, y, baseZ + z), Blocks.DARK_OAK_PLANKS.defaultBlockState(), 0);
+				}
+			}
+		}
+		BoundingBox box = new BoundingBox(baseX + 2, 70, baseZ + 2, baseX + 12, 88, baseZ + 12);
+		BlockPos spot = Plants.roomIn(chunk, box);
+		helper.assertTrue(spot != null && spot.getY() == 81, "the allays belong on the top floor under the roof, got " + spot);
+		helper.assertTrue(Math.abs(spot.getX() - (baseX + 7)) <= 1 && Math.abs(spot.getZ() - (baseZ + 7)) <= 1, "and near the middle, got " + spot);
+
+		ProtoChunk empty = new ProtoChunk(new ChunkPos(4011, 4010), UpgradeData.EMPTY, level, PalettedContainerFactory.create(level.registryAccess()), null);
+		helper.assertTrue(Plants.roomIn(empty, new BoundingBox(empty.getPos().getMinBlockX(), 70, empty.getPos().getMinBlockZ(), empty.getPos().getMaxBlockX(), 88, empty.getPos().getMaxBlockZ())) == null,
+			"open air is no place for them");
 		helper.succeed();
 	}
 
