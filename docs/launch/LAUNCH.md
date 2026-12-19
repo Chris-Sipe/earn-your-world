@@ -5,7 +5,7 @@ Do them in order; the whole list is about an hour, most of it waiting on Modrint
 
 ## 1. Play it (15 minutes)
 
-1. Download `Earn-Your-World-0.1.0+26.3.mrpack` from the repo's Releases page.
+1. Download `Earn-Your-World-0.1.0+26.4.mrpack` from the repo's Releases page.
 2. Modrinth app: **Create new instance > From file**, pick the file, press Play.
 3. Create a new survival world. You should spawn on one column in the void.
 4. Punch the dirt, craft what you can, or run `/eyw add 30` with cheats on to watch the world grow.

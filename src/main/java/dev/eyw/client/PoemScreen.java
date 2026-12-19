@@ -210,20 +210,20 @@ public final class PoemScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+	public void extractBackground(final GuiGraphicsExtractor graphics) {
 		// No blur and no menu texture: the world simply goes dark, over a second. The menu on a later visit is there at once.
 		float dim = (this.returning ? 1.0F : Math.min(1.0F, this.age / FADE_TICKS)) * DIM;
 		graphics.fill(0, 0, this.width, this.height, (int)(dim * 255) << 24);
 	}
 
 	@Override
-	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+	public void extractRenderState(final GuiGraphicsExtractor graphics) {
 		// Widgets may be rebuilt by this, so it comes before anything is drawn.
-		this.advance(a);
+		this.advance(graphics.partialTicks());
 		if (this.minecraft.gui.screen() != this) {
 			return;
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 		int middle = this.width / 2;
 		if (this.phase == Phase.CONFIRM) {
 			graphics.centeredText(this.font, Component.translatable("eyw.poem.confirm"), middle, this.height / 3, 0xFF000000 | WHITE);

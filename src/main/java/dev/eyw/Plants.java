@@ -66,7 +66,7 @@ public final class Plants {
 			}
 			ChunkAccess holder = neighbours.apply(new ChunkPos(ChunkPos.getX(at), ChunkPos.getZ(at)));
 			StructureStart start = holder == null ? null : holder.getStartForStructure(outpost);
-			if (start != null && start.isValid()) {
+			if (start != null) {
 				towerAllays(chunk, start, seen);
 			}
 		}

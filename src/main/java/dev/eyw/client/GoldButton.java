@@ -16,10 +16,10 @@ final class GoldButton extends Button {
 	}
 
 	@Override
-	protected void extractContents(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+	protected void extractContents(final GuiGraphicsExtractor graphics) {
 		int x = this.getX();
 		int y = this.getY();
-		boolean lit = this.isHoveredOrFocused();
+		boolean lit = this.isHovered() || this.isFocused();
 		EywHud.rounded(graphics, x, y, this.width, this.height, lit ? EywHud.WHITE : EywHud.PILL_EDGE);
 		EywHud.rounded(graphics, x + 1, y + 1, this.width - 2, this.height - 2, lit ? EywHud.PILL_GOLD_LIGHT : EywHud.PILL_GOLD);
 		graphics.fill(x + 2, y + 1, x + this.width - 2, y + 2, lit ? HOVER : EywHud.PILL_GOLD_LIGHT);

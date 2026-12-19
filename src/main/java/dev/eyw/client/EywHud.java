@@ -5,9 +5,10 @@ import dev.eyw.net.Payloads;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
@@ -48,7 +49,7 @@ public final class EywHud {
 		return frame == Payloads.FRAME_CHALLENGE ? CHALLENGE_COLOR : frame == Payloads.FRAME_GOAL ? GOAL_COLOR : TASK_COLOR;
 	}
 
-	public static void extract(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
+	public static void extract(final GuiGraphicsExtractor graphics) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (!ClientState.active() || minecraft.gui.hud.isHidden()) {
 			// Nothing waits for the HUD to come back: a banner about something long past would only confuse.
@@ -102,7 +103,7 @@ public final class EywHud {
 				boolean challenge = banner.frame() == Payloads.FRAME_CHALLENGE;
 				minecraft.getSoundManager().play(SimpleSoundInstance.forUI(challenge ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.UI_TOAST_IN, 1.0F, 1.0F));
 			} else {
-				minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6F + 0.8F * banner.done() / Math.max(1, banner.total()), 0.35F));
+				minecraft.getSoundManager().play(SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.EXPERIENCE_ORB_PICKUP), 0.6F + 0.8F * banner.done() / Math.max(1, banner.total()), 0.35F));
 			}
 		}
 
@@ -124,7 +125,7 @@ public final class EywHud {
 		pill(graphics, x, y, width, PILL_HEIGHT, fraction);
 
 		// The advancement frame stands a little taller than the bar, as on the advancement screen.
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, frameSprite(banner.frame(), banner.complete()), x + 6, y - 3, 26, 26);
+		graphics.blitSprite(GuiPipeline.TEXTURED, frameSprite(banner.frame(), banner.complete()), x + 6, y - 3, 26, 26);
 		graphics.fakeItem(banner.icon().create(), x + 11, y + 2);
 		graphics.text(font, title, x + 38, y + 6, WHITE, true);
 		if (countWidth > 0) {

@@ -3,7 +3,7 @@
 **Name:** Earn Your World Lite
 **Summary:** Your world border starts one block wide. Every advancement makes it bigger. No mods needed.
 **Tags:** Adventure, Game Mechanics (Modrinth). Challenge, Survival (Planet Minecraft)
-**Game version:** Java 26.3
+**Game version:** Java 26.4
 
 ## Description
 

@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
@@ -53,7 +53,7 @@ public interface WorldProbe {
 
 		@Override
 		public Holder<Biome> biome(final boolean inNether, final int quartX, final int quartY, final int quartZ) {
-			return (inNether ? this.nether : this.overworld).getUncachedNoiseBiome(quartX, quartY, quartZ);
+			return (inNether ? this.nether : this.overworld).getUncachedBiome(QuartPos.toBlock(quartX), QuartPos.toBlock(quartY), QuartPos.toBlock(quartZ));
 		}
 
 		@Override
@@ -206,7 +206,7 @@ public interface WorldProbe {
 		}
 
 		private static final class Dimension {
-			final BiomeResolver biomes;
+			final NoiseBiomeResolver biomes;
 			final ChunkGeneratorStructureState state;
 
 			Dimension(final MinecraftServer server, final ServerLevel level, final long seed) {
@@ -214,7 +214,7 @@ public interface WorldProbe {
 				if (!(generator instanceof NoiseBasedChunkGenerator noise)) {
 					throw new IllegalStateException("Seeds can only be compared for a noise-generated world");
 				}
-				RandomState randomState = RandomState.create(server.registryAccess().lookupOrThrow(Registries.NOISE), seed, noise.generatorSettings().value());
+				RandomState randomState = RandomState.createForGenerator(server.registryAccess().lookupOrThrow(Registries.NOISE), seed, generator, level);
 				this.biomes = generator.getBiomeSource().createUncachedResolver(randomState);
 				this.state = generator.createState(server.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET), randomState, seed);
 			}

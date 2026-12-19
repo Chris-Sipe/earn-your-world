@@ -2,6 +2,7 @@ package dev.eyw.client;
 
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.gui.components.debug.DebugFact;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
@@ -27,18 +28,31 @@ public final class ShownCoords {
 		return dimension == Level.NETHER ? Math.floorDiv(centre, 8) : 0;
 	}
 
-	/** The debug screen's "XYZ" and "Block" lines for a true position. */
-	public static List<String> positionLines(final ResourceKey<Level> dimension, final double x, final double y, final double z) {
+	/** The debug screen's "XYZ" fact for a true position. */
+	public static void xyz(final DebugFact fact, final ResourceKey<Level> dimension, final double x, final double y, final double z) {
+		fact.formattedValue("%.3f", x - offsetX(dimension)).text(" / ").formattedValue("%.5f", y).text(" / ").formattedValue("%.3f", z - offsetZ(dimension));
+	}
+
+	/** The debug screen's "Block" fact for a true position: counted from home, with the true block after it when they differ. */
+	public static void block(final DebugFact fact, final ResourceKey<Level> dimension, final double x, final double y, final double z) {
 		int offX = offsetX(dimension);
 		int offZ = offsetZ(dimension);
 		int bx = Mth.floor(x);
 		int by = Mth.floor(y);
 		int bz = Mth.floor(z);
-		String block = String.format(Locale.ROOT, "Block: %d %d %d", bx - offX, by, bz - offZ);
+		fact.value(bx - offX).text(" ").value(by).text(" ").value(bz - offZ);
 		if (offX != 0 || offZ != 0) {
-			block += String.format(Locale.ROOT, " (true %d %d %d)", bx, by, bz);
+			fact.text(String.format(Locale.ROOT, " (true %d %d %d)", bx, by, bz));
 		}
-		return List.of(String.format(Locale.ROOT, "XYZ: %.3f / %.5f / %.3f", x - offX, y, z - offZ), block);
+	}
+
+	/** Both facts as the lines the debug screen shows. */
+	public static List<String> positionLines(final ResourceKey<Level> dimension, final double x, final double y, final double z) {
+		DebugFact xyz = new DebugFact();
+		xyz(xyz, dimension, x, y, z);
+		DebugFact block = new DebugFact();
+		block(block, dimension, x, y, z);
+		return List.of("XYZ: " + xyz.result().getString(), "Block: " + block.result().getString());
 	}
 
 	private ShownCoords() {

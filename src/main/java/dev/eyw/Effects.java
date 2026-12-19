@@ -86,7 +86,7 @@ public final class Effects {
 				toAll(server, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.8F, (float)(base * Math.pow(2, step / 12.0)));
 			}
 			toAll(server, SoundEvents.AMETHYST_BLOCK_CHIME, 2.2F, 1.2F);
-			toAll(server, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.0F, 1.3F);
+			toAll(server, SoundEvents.AMETHYST_CLUSTER.breakSound().orElseThrow().value(), 1.0F, 1.3F);
 		}));
 		if (medium) {
 			queue.add(new Later(now + 9, () -> toAll(server, SoundEvents.PLAYER_LEVELUP, 0.8F, 1.2F)));

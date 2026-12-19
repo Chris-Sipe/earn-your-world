@@ -15,7 +15,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -266,8 +266,10 @@ public class EywScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+	public void extractRenderState(final GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		this.layOut();
 		this.clampScroll();
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, EywHud.WHITE);
@@ -327,8 +329,8 @@ public class EywScreen extends Screen {
 		int view = bottom - LIST_TOP;
 		if (total > view) {
 			// The game's own scroll bar, as on its world and option lists.
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SCROLLER_BACKGROUND, this.scrollBarX(), LIST_TOP, SCROLLBAR_WIDTH, view);
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SCROLLER, this.scrollBarX(), this.scrollBarY(), SCROLLBAR_WIDTH, this.scrollerHeight());
+			graphics.blitSprite(GuiPipeline.TEXTURED, SCROLLER_BACKGROUND, this.scrollBarX(), LIST_TOP, SCROLLBAR_WIDTH, view);
+			graphics.blitSprite(GuiPipeline.TEXTURED, SCROLLER, this.scrollBarX(), this.scrollBarY(), SCROLLBAR_WIDTH, this.scrollerHeight());
 		}
 	}
 
@@ -362,7 +364,7 @@ public class EywScreen extends Screen {
 		// Until the call, the return is a name and nothing more.
 		boolean sealed = theReturn && stage == Payloads.Status.STAGE_NONE;
 		boolean waiting = !row.done() && (sealed || !row.reachable());
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EywHud.frameSprite(row.frame(), row.done()), left + 2, y + 2, 26, 26);
+		graphics.blitSprite(GuiPipeline.TEXTURED, EywHud.frameSprite(row.frame(), row.done()), left + 2, y + 2, 26, 26);
 		graphics.fakeItem(row.icon().create(), left + 7, y + 7);
 		int textX = left + 34;
 		graphics.text(this.font, EywHud.fit(this.font, row.title().getString(), left + width - 8 - textX), textX, y + 5,
@@ -384,7 +386,7 @@ public class EywScreen extends Screen {
 	private void row(final GuiGraphicsExtractor graphics, final Payloads.Row row, final int left, final int y, final int width) {
 		int group = this.group(row);
 		int frameColor = EywHud.frameColor(row.frame());
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EywHud.frameSprite(row.frame(), row.done()), left + 2, y + 2, 26, 26);
+		graphics.blitSprite(GuiPipeline.TEXTURED, EywHud.frameSprite(row.frame(), row.done()), left + 2, y + 2, 26, 26);
 		graphics.fakeItem(row.icon().create(), left + 7, y + 7);
 
 		String worth = "+" + row.blocks();

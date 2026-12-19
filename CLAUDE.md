@@ -1,6 +1,6 @@
 # Earn Your World: working notes
 
-Fabric mod, Minecraft 26.3, Java 25, Mojang names (the game is unobfuscated since 26.1). Mod id `eyw`, package `dev.eyw`.
+Fabric mod, Minecraft 26.4, Java 25, Mojang names (the game is unobfuscated since 26.1). Mod id `eyw`, package `dev.eyw`.
 
 ## Commands
 
@@ -29,7 +29,8 @@ Screenshots from the client test land in `build/run/clientGameTest/screenshots/`
 
 `/eyw probe <x> <z>` prints the block count, top Y and sky light of a column. Delete `run/world` for a fresh world; keep it to test save and reload.
 
-On Windows the project must sit in a short path. Deep paths break git and Gradle.
+On Windows the project must sit in a short path. Deep paths break git and Gradle. Client runs unpack their native
+libraries into the temp folder (`build.gradle`), because 26.4's shader library does not load from a deep path.
 
 ## How it works
 
@@ -131,8 +132,15 @@ so each size contains the previous one.
   Structures stand in for their loot: `Tips` makes the chance items certain, so that is now sound for the items it lists.
   `brush_loot`, `piece` and `sculk` generate what is in reach and look (full analysis only; the quick form and
   `SeedScout` still go by the structure or biome).
-- `eyw/seeds.json` was verified before the stricter table (real jungle, dolphin oceans, buried treasure, mineshaft,
-  any outpost, sculk, biome patch size). It needs a fresh sweep; some listed seeds may no longer pass.
+- `eyw/seeds.json` is empty: the list was made for 26.3 and before the stricter table, and 26.4's ice caves change the
+  terrain. Until a fresh sweep (`scripts/sweep.py`), a new world takes an ordinary random seed and `SpawnPicker`
+  scores candidate centres. The 26.3 list is in git history (`main` before the port).
+- Ported to 26.4 from compile errors, the server tests, one `runServer` world and the client game test. In the client
+  test's screenshots the whole interface, the game's own F3 and hotbar included, is drawn in the top-left 854x480 of a
+  1920x1080 frame; the mod's screens are right inside it. Probably the test window under the new Vulkan default,
+  but nobody has looked at 26.4 in a real game window yet.
+- The 26.4 table rows (`frostbite`: ice caves or a snowy biome, for the new advancement, Monsters Hunted and the
+  Freezing potion) come from the game's biome spawn lists, loot table and brewing recipes, not from play.
 - `Tips` has been tested through the loot event with a mock player, not by opening real chests, vaults or killing an
   elder guardian in play. `Plants` has been tested on a hand-made chunk, not seen in a generated world.
 - With easy start off the search still takes the nearest column with wood, which is usually a tree as well.

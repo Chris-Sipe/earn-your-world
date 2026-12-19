@@ -1,6 +1,6 @@
 ## 0.1.0
 
-First release, for Minecraft Java 26.3 on Fabric.
+First release, for Minecraft Java 26.4 (Deep Freeze) on Fabric.
 
 - New worlds start as a single column in the void.
 - Every advancement reveals more of the real world: 1 block for a normal advancement, 10 for a goal, 50 for a challenge, 100 for a hidden one.

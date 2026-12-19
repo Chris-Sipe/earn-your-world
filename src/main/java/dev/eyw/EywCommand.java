@@ -1,8 +1,9 @@
 package dev.eyw;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,62 +27,62 @@ public final class EywCommand {
 				.then(Commands.literal("status").executes(c -> status(c.getSource())))
 				.then(
 					Commands.literal("probe")
-						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.then(
-							Commands.argument("x", IntegerArgumentType.integer())
+							Commands.argument("x", IntegerArgument.integer())
 								.then(
-									Commands.argument("z", IntegerArgumentType.integer())
-										.executes(c -> probe(c.getSource(), IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z")))
+									Commands.argument("z", IntegerArgument.integer())
+										.executes(c -> probe(c.getSource(), IntegerArgument.getInteger(c, "x"), IntegerArgument.getInteger(c, "z")))
 								)
 						)
 				)
 				.then(
 					Commands.literal("feasibility")
-						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.executes(c -> feasibility(c.getSource(), false))
 						.then(Commands.literal("detail").executes(c -> feasibility(c.getSource(), true)))
 				)
 				.then(
 					Commands.literal("scout")
-						.requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_OWNERS))
 						.then(
-							Commands.argument("seeds", IntegerArgumentType.integer(1))
+							Commands.argument("seeds", IntegerArgument.integer(1))
 								.executes(c -> {
-									SeedScout.run(c.getSource().getServer(), IntegerArgumentType.getInteger(c, "seeds"));
+									SeedScout.run(c.getSource().getServer(), IntegerArgument.getInteger(c, "seeds"));
 									return 1;
 								})
 						)
 				)
 				.then(
 					Commands.literal("add")
-						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.then(
-							Commands.argument("blocks", IntegerArgumentType.integer())
-								.executes(c -> change(c.getSource(), IntegerArgumentType.getInteger(c, "blocks"), true))
+							Commands.argument("blocks", IntegerArgument.integer())
+								.executes(c -> change(c.getSource(), IntegerArgument.getInteger(c, "blocks"), true))
 						)
 				)
 				.then(
 					Commands.literal("finish")
-						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.executes(c -> finish(c.getSource()))
 				)
 				.then(
 					Commands.literal("home")
-						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.executes(c -> home(c.getSource()))
 						.then(Commands.literal("tp").executes(c -> homeTp(c.getSource())))
 						.then(Commands.literal("reset").executes(c -> homeReset(c.getSource())))
 						.then(
 							// For testing from the server console, where nobody can stand at the lectern.
 							Commands.literal("open")
-								.requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
+								.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_OWNERS))
 								.executes(c -> homeOpen(c.getSource()))
 						)
 				)
 				.then(
 					// The lectern's screen as a preview, for looking at: whatever is chosen in it changes nothing.
 					Commands.literal("poem")
-						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.executes(c -> poem(c.getSource(), dev.eyw.EywState.Stage.CALLED))
 						.then(Commands.literal("again").executes(c -> poem(c.getSource(), dev.eyw.EywState.Stage.KEPT)))
 						.then(Commands.literal("opened").executes(c -> poem(c.getSource(), dev.eyw.EywState.Stage.OPENED)))
@@ -94,10 +95,10 @@ public final class EywCommand {
 				)
 				.then(
 					Commands.literal("set")
-						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.then(
-							Commands.argument("blocks", IntegerArgumentType.integer(0))
-								.executes(c -> change(c.getSource(), IntegerArgumentType.getInteger(c, "blocks"), false))
+							Commands.argument("blocks", IntegerArgument.integer(0))
+								.executes(c -> change(c.getSource(), IntegerArgument.getInteger(c, "blocks"), false))
 						)
 				)
 		);
@@ -120,7 +121,7 @@ public final class EywCommand {
 		Set<String> structures = new TreeSet<>();
 		for (int y = level.getMinY(); y <= level.getMaxY(); y += 2) {
 			StructureStart start = level.structureManager().getStructureWithPieceAt(pos.set(x, y, z), structure -> true);
-			if (start.isValid()) {
+			if (start != null) {
 				structures.add(String.valueOf(level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(start.getStructure())));
 			}
 		}

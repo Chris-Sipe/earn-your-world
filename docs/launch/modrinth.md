@@ -64,7 +64,7 @@ blocks the rest. Operators can use `/eyw add <blocks>` and `/eyw set <blocks>`.
 
 ## Requirements
 
-Minecraft Java 26.3, Fabric Loader, Fabric API.
+Minecraft Java 26.4, Fabric Loader, Fabric API.
 
 ## Credit
 

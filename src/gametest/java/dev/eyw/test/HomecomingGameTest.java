@@ -336,7 +336,7 @@ public class HomecomingGameTest {
 	private static java.util.List<String> commands(final net.minecraft.world.item.ItemStack book) {
 		java.util.List<String> found = new java.util.ArrayList<>();
 		for (net.minecraft.network.chat.Component page : pages(book)) {
-			page.visit((style, part) -> {
+			page.visitUnbounded((style, part) -> {
 				if (style.getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.RunCommand run) {
 					found.add(run.command());
 				}

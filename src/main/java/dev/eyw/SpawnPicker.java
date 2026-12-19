@@ -263,7 +263,7 @@ public final class SpawnPicker {
 					}
 				}
 				// Lava or bedrock ends the dig; wood below it does not count.
-				if (state.getFluidState().is(Fluids.LAVA) || state.getFluidState().is(Fluids.FLOWING_LAVA) || state.getDestroySpeed(level, pos.set(lx, y, lz)) < 0.0F) {
+				if (state.getFluidState().is(Fluids.LAVA) || state.getDestroySpeed(level, pos.set(lx, y, lz)) < 0.0F) {
 					wood[i] = found;
 					dig[i] = firstWoodDig;
 					return;
@@ -300,12 +300,12 @@ public final class SpawnPicker {
 				}
 			}
 		}
-		return new BlockPos(x, generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, randomState), z);
+		return new BlockPos(x, generator.getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, randomState), z);
 	}
 
 	private static boolean isDryLand(final ServerLevel level, final ChunkGenerator generator, final RandomState randomState, final int x, final int z) {
-		int surface = generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, randomState);
-		int floor = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
+		int surface = generator.getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, randomState);
+		int floor = generator.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
 		return surface == floor && surface > generator.getSeaLevel() && surface > level.getMinY();
 	}
 

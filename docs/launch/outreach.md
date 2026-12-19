@@ -47,7 +47,7 @@ Title: I made a mod where the world is void until you earn it, one advancement a
 > and gives it back column by column as you complete advancements. Caves, ores and structures are all where the seed
 > put them.
 >
-> Fabric, 26.3, server-side only, MIT licensed. Link in the comments. It is a first release, so bug reports are welcome.
+> Fabric, 26.4, server-side only, MIT licensed. Link in the comments. It is a first release, so bug reports are welcome.
 
 ### r/MinecraftCommands and r/datapacks (lite version)
 

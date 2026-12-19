@@ -3,7 +3,7 @@
 **Name:** Earn Your World
 **Summary:** Start on a single block in the void. Every advancement reveals more of the real world.
 **Main category:** Adventure and RPG. **Additional:** World Gen, Server Utility
-**Game version:** 26.3. **Mod loader:** Fabric. **Java:** 25
+**Game version:** 26.4. **Mod loader:** Fabric. **Java:** 25
 **License:** MIT. **Source:** https://github.com/Chris-Sipe/earn-your-world
 **Required dependency:** Fabric API
 

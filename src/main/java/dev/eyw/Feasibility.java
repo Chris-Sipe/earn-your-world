@@ -539,7 +539,7 @@ public final class Feasibility {
 			}
 			for (Holder<Structure> structure : wanted) {
 				StructureStart start = startChunk.getStartForStructure(structure.value());
-				if (start == null || !start.isValid()) {
+				if (start == null) {
 					continue;
 				}
 				structures++;
@@ -708,7 +708,7 @@ public final class Feasibility {
 			}
 			for (Holder<Structure> structure : this.wanted) {
 				StructureStart start = startChunk.getStartForStructure(structure.value());
-				if (start == null || !start.isValid()) {
+				if (start == null) {
 					continue;
 				}
 				this.structures++;

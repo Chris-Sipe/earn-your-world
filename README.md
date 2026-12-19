@@ -1,6 +1,6 @@
 # Earn Your World
 
-A Fabric mod for Minecraft Java 26.3. A new world starts as a single column of blocks floating in the void.
+A Fabric mod for Minecraft Java 26.4. A new world starts as a single column of blocks floating in the void.
 Every advancement you complete reveals more of the real world around it.
 
 | Advancement | Blocks |
@@ -22,7 +22,7 @@ Inspired by Beppo's video ["Achievement = 1 Block"](https://www.youtube.com/watc
 
 ## Installing
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 26.3 and [Fabric API](https://modrinth.com/mod/fabric-api).
+1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 26.4 and [Fabric API](https://modrinth.com/mod/fabric-api).
 2. Put the mod jar in your `mods` folder.
 3. Create a **new** world. Existing worlds are left alone.
 
@@ -32,7 +32,7 @@ players can join with an unmodded client.
 ### One click with the Modrinth app
 
 Download the `.mrpack` file from the [latest release](https://github.com/Chris-Sipe/earn-your-world/releases/latest),
-then in the Modrinth app choose **Create new instance > From file**. It installs Minecraft 26.3, Fabric, Fabric API and the mod.
+then in the Modrinth app choose **Create new instance > From file**. It installs Minecraft 26.4, Fabric, Fabric API and the mod.
 
 ### Lite version (datapack, no mod loader)
 

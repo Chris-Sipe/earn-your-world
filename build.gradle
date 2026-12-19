@@ -35,6 +35,14 @@ fabricApi {
 	}
 }
 
+// Since 26.4 the client unpacks a shader library whose full path goes past what Windows will load when the project
+// sits in a deep folder (error 206). Client runs unpack their native libraries into a short folder instead.
+loom.runs.configureEach {
+	if (it.environment == 'client') {
+		it.vmArg "-Dorg.lwjgl.system.SharedLibraryExtractPath=${System.getProperty('java.io.tmpdir').replace('\\', '/')}/eyw-lwjgl"
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
