@@ -1,5 +1,7 @@
 {
-  "_comment": "Seeds with a centre from which every advancement but nether/fast_travel is in reach. Made by scripts/verify_seeds.py; each entry is seed, x, z. Empty until the list is made again for Minecraft 26.4: the 26.3 list does not fit its terrain.",
+  "_comment": "Seeds with a centre from which every advancement but nether/fast_travel is in reach. Made by scripts/verify_seeds.py; each entry is seed, x, z.",
   "seeds": [
+    ["-2401637694081739545", -6016, -6912],
+    ["8659514710982187607", 4736, -1152]
   ]
 }

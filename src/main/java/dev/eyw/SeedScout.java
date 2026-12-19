@@ -41,7 +41,7 @@ public final class SeedScout {
 	/** Everything rare has to lie within this many blocks of the centre. A little inside what a finished run unlocks. */
 	private static final int REACH = 2000;
 	private static final int WINDOW = 2 * REACH;
-	private static final List<String> CAVE_BIOMES = List.of("lush_caves", "dripstone_caves", "deep_dark", "sulfur_caves");
+	private static final List<String> CAVE_BIOMES = List.of("lush_caves", "dripstone_caves", "deep_dark", "sulfur_caves", "ice_caves");
 	/** Travelling 7 km needs a wider world than a finished run has, on every seed. */
 	private static final String NEVER = "nether/fast_travel";
 

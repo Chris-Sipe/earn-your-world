@@ -132,9 +132,10 @@ so each size contains the previous one.
   Structures stand in for their loot: `Tips` makes the chance items certain, so that is now sound for the items it lists.
   `brush_loot`, `piece` and `sculk` generate what is in reach and look (full analysis only; the quick form and
   `SeedScout` still go by the structure or biome).
-- `eyw/seeds.json` is empty: the list was made for 26.3 and before the stricter table, and 26.4's ice caves change the
-  terrain. Until a fresh sweep (`scripts/sweep.py`), a new world takes an ordinary random seed and `SpawnPicker`
-  scores candidate centres. The 26.3 list is in git history (`main` before the port).
+- `eyw/seeds.json` holds only two seeds, from a quick 26.4 sweep of 30,000 (about 1 hit in 15,000 under the stricter
+  table, against 1 in 3,000 before; too few to trust the rate). It needs a long `scripts/sweep.py` run. The 26.3 list
+  is in git history (`main` before the port). A new underground biome must be added to `SeedScout.CAVE_BIOMES`, or
+  the scout looks for it on the surface and rejects every seed.
 - Ported to 26.4 from compile errors, the server tests, one `runServer` world and the client game test. In the client
   test's screenshots the whole interface, the game's own F3 and hotbar included, is drawn in the top-left 854x480 of a
   1920x1080 frame; the mod's screens are right inside it. Probably the test window under the new Vulkan default,
