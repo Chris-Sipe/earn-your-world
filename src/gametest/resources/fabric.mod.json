@@ -4,6 +4,6 @@
 	"version": "1.0.0",
 	"name": "Earn Your World tests",
 	"environment": "*",
-	"entrypoints": { "fabric-gametest": ["dev.eyw.test.EywGameTest", "dev.eyw.test.HomecomingGameTest"], "fabric-client-gametest": ["dev.eyw.test.EywClientTest"] },
+	"entrypoints": { "fabric-gametest": ["dev.eyw.test.EywGameTest", "dev.eyw.test.HomecomingGameTest", "dev.eyw.test.NudgeGameTest"], "fabric-client-gametest": ["dev.eyw.test.EywClientTest"] },
 	"depends": { "eyw": "*" }
 }

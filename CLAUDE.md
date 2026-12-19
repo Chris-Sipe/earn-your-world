@@ -60,6 +60,12 @@ On Windows the project must sit in a short path. Deep paths break git and Gradle
   for liquid in old-edge columns next to newly opened ones, since revealed blocks send no neighbour updates.
 - `EdgeLiquid` sweeps each chunk once after it loads and removes flowing (never source) liquid in columns outside the
   square: spills from before the mixin never drain by themselves, because the liquid inside still feeds them.
+- `Tips` (Fabric's `LootTableEvents.MODIFY_DROPS`) promises each chance item an advancement needs by the Nth container
+  of its kind a player opens, brushes or kills for; counts live in `EywState.tips`. Rolls with no player in the context
+  (a vault choosing its display item, `Feasibility` rolling suspicious sand) are ignored.
+- `Plants` runs at the top of `Carver.carve`: the first sculk patch without a shrieker or catalyst gets one, and the
+  first caged outpost golem becomes two allays, unless the world already has its own. Generation threads share a
+  concurrent set; the server tick copies it into `EywState.tips` (`has_shrieker`, `has_catalyst`, `has_allay`).
 - `Border` keeps the vanilla world border of each affected dimension on the unlocked square, checked every server tick.
   `Effects` plays the growth chime and edge particles with vanilla packets.
 - `net/Sync` sends three payloads to clients that have the mod: `Status` (size and score), `Banner` (a step or a finished
@@ -121,8 +127,13 @@ so each size contains the previous one.
 - Candidate centres are scored without counting blocks, so the quick score can be higher than the full report for the final
   centre (121 against 110 on seed -777).
 - The requirements table has been checked against the game's advancement, spawn and recipe data, not against play.
-  Structures stand in for their loot, except sniffer eggs: `brush_loot` generates the warm ocean ruins in reach and rolls
-  each suspicious sand with its stored seed (full analysis only; the quick form and `SeedScout` still go by the structure).
+  Structures stand in for their loot: `Tips` makes the chance items certain, so that is now sound for the items it lists.
+  `brush_loot`, `piece` and `sculk` generate what is in reach and look (full analysis only; the quick form and
+  `SeedScout` still go by the structure or biome).
+- `eyw/seeds.json` was verified before the stricter table (real jungle, dolphin oceans, buried treasure, mineshaft,
+  outpost cage, sculk, biome patch size). It needs a fresh sweep; some listed seeds may no longer pass.
+- `Tips` has been tested through the loot event with a mock player, not by opening real chests, vaults or killing an
+  elder guardian in play. `Plants` has been tested on a hand-made chunk, not seen in a generated world.
 - With easy start off the search still takes the nearest column with wood, which is usually a tree as well.
 - A full survival playthrough. Structure-dependent advancements (fortress, stronghold, monument, trial chambers, ancient city)
   have not been checked in play.

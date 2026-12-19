@@ -4,7 +4,9 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -23,7 +25,9 @@ public final class EywState extends SavedData {
 				// The ending. Optional, so worlds saved before it existed load as they are.
 				Codec.STRING.optionalFieldOf("stage", "none").forGetter(s -> s.stage.name().toLowerCase(java.util.Locale.ROOT)),
 				Codec.INT.optionalFieldOf("lectern_y", Integer.MIN_VALUE).forGetter(s -> s.lecternY),
-				Signature.CODEC.listOf().optionalFieldOf("signatures", List.of()).forGetter(s -> List.copyOf(s.signatures))
+				Signature.CODEC.listOf().optionalFieldOf("signatures", List.of()).forGetter(s -> List.copyOf(s.signatures)),
+				// What Tips and Plants have counted. Optional, so older worlds load and simply start counting.
+				Codec.unboundedMap(Codec.STRING, Codec.INT.listOf()).optionalFieldOf("tips", Map.of()).forGetter(s -> Map.copyOf(s.tips))
 			)
 			.apply(i, EywState::new)
 	);
@@ -66,14 +70,16 @@ public final class EywState extends SavedData {
 	private int centerZ;
 	private int points;
 	private final Set<Identifier> awarded = new HashSet<>();
+	private final Map<String, List<Integer>> tips = new HashMap<>();
 
 	public EywState() {
 	}
 
 	private EywState(
 		final boolean active, final int centerX, final int centerZ, final int points, final List<Identifier> awarded,
-		final String stage, final int lecternY, final List<Signature> signatures
+		final String stage, final int lecternY, final List<Signature> signatures, final Map<String, List<Integer>> tips
 	) {
+		this.tips.putAll(tips);
 		this.stage = Stage.byName(stage);
 		this.lecternY = lecternY;
 		this.signatures.addAll(signatures);
@@ -88,6 +94,7 @@ public final class EywState extends SavedData {
 		this.active = true;
 		this.points = 0;
 		this.awarded.clear();
+		this.tips.clear();
 		this.clearEnding();
 		this.centerX = centerX;
 		this.centerZ = centerZ;
@@ -166,6 +173,17 @@ public final class EywState extends SavedData {
 
 	public void setPoints(final int points) {
 		this.points = Math.max(0, points);
+		this.setDirty();
+	}
+
+	/** How many containers of a {@link Tips.Tip} were opened and how many of its item were given; {0, 0} if never counted. */
+	public int[] tipCounts(final String id) {
+		List<Integer> counts = this.tips.get(id);
+		return counts == null || counts.size() < 2 ? new int[] {0, 0} : new int[] {counts.get(0), counts.get(1)};
+	}
+
+	public void setTip(final String id, final int opened, final int given) {
+		this.tips.put(id, List.of(opened, given));
 		this.setDirty();
 	}
 }

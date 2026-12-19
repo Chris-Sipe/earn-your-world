@@ -51,6 +51,8 @@ public final class Carver {
 			return;
 		}
 
+		Plants.apply(level, chunk);
+
 		int baseX = chunkPos.getMinBlockX();
 		int baseZ = chunkPos.getMinBlockZ();
 		boolean[] locked = new boolean[256];

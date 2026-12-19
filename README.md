@@ -13,6 +13,8 @@ Every advancement you complete reveals more of the real world around it.
 The world is a square. Each block earned pushes every edge out by one block, so after 10 blocks the world reaches
 10 blocks from the centre in every direction (21 wide).
 The terrain that appears is the terrain your seed would have generated anyway: same biomes, caves, ores and structures.
+The one thing the mod tips is luck, where bad luck would make an advancement impossible in a world this small: see
+[Luck](#luck).
 
 ![The world growing from one column to a 151 block square](docs/growth.gif)
 
@@ -112,6 +114,34 @@ the centre can ever appear. The run usually stalls well before that: a fortress,
 out than the advancements before it can pay for stops everything behind it.
 
 The rules live in `eyw/requirements.json` inside the jar. Mob drops, trades, luck and skill are not modelled.
+
+## Luck
+
+A few advancements need something the game only hands out by chance, from containers a limited world has very few
+of. The Silence trim is in about one ancient city chest in a hundred, and a world this size may hold one city. So the
+mod makes these certain within a few tries. It never adds a container or a structure; it only decides what a roll
+that was happening anyway gives. A lucky roll of your own counts, and once the world has given what the advancements
+need, nothing more is touched.
+
+| What | Certain by |
+|---|---|
+| Silence trim | the 4th ancient city chest opened |
+| Ward trim | the 2nd ancient city chest |
+| Snout trim | the 3rd bastion chest |
+| Rib trim | the 2nd fortress chest |
+| Vex trim | the 2nd mansion chest |
+| Wayfinder trim | the 2nd rare suspicious gravel brushed in trail ruins |
+| Tide trim | the 2nd elder guardian killed |
+| Heavy core (for the mace) | the 3rd ominous vault opened |
+| Enchanted golden apple | the 8th chest of a kind that can hold one |
+| Sniffer eggs | the 2nd and 4th suspicious sand brushed in warm ocean ruins |
+
+Three things are placed, once per world and only if the world did not make its own: a sculk shrieker and a sculk
+catalyst on the first patch of sculk in the deep dark, and two allays in place of the iron golem in the first
+pillager outpost cage. They go into terrain that is still hidden, the first time it is generated, so a world made
+before this version only gets them in parts nobody has been near yet.
+
+All of this stops once a world has been opened at the end.
 
 ## Commands
 

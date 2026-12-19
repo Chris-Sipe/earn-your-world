@@ -53,6 +53,11 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SculkShriekerBlock;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -75,6 +80,19 @@ public final class Feasibility {
 	private static final int BIOME_STEP = 32;
 	private static final int[] OVERWORLD_BIOME_HEIGHTS = {-40, 0, 64, 140};
 	private static final int[] NETHER_BIOME_HEIGHTS = {64};
+	/** How many chunks of deep dark are generated at most when looking for a sculk patch. */
+	private static final int SCULK_CHUNKS = 48;
+	/**
+	 * Biomes that are only useful with some room in them (their mobs or features do not turn up in a sliver), by the
+	 * group they count in. One sample point is not enough for these: the three next to it must be in the same group,
+	 * which makes the patch at least {@link #BIOME_STEP} blocks across.
+	 */
+	private static final Map<String, String> ROOMY_BIOMES = Map.ofEntries(
+		Map.entry("deep_dark", "deep_dark"), Map.entry("lush_caves", "lush_caves"), Map.entry("mushroom_fields", "mushroom_fields"),
+		Map.entry("jungle", "jungle"), Map.entry("bamboo_jungle", "jungle"),
+		Map.entry("ocean", "ocean"), Map.entry("deep_ocean", "ocean"), Map.entry("lukewarm_ocean", "ocean"),
+		Map.entry("deep_lukewarm_ocean", "ocean"), Map.entry("warm_ocean", "ocean")
+	);
 
 	/** The world size at which something becomes available, and what decided it. */
 	public record Need(int side, String why) {
@@ -238,9 +256,10 @@ public final class Feasibility {
 			for (String option : item.getAsString().split("\\|")) {
 				String[] parts = option.split(":", 2);
 				switch (parts[0]) {
-					case "side", "advancement_biomes" -> {
+					case "side", "advancement_biomes", "sculk" -> {
 					}
 					case "block" -> this.blocks(parts[1].substring(0, parts[1].lastIndexOf(':')));
+					case "piece" -> this.holders(Registries.STRUCTURE, parts[1].substring(0, parts[1].lastIndexOf(':')));
 					case "structure" -> this.holders(Registries.STRUCTURE, parts[1]);
 					case "nether_structure" -> this.holders(Registries.STRUCTURE, parts[1]);
 					case "brush_loot" -> {
@@ -310,6 +329,11 @@ public final class Feasibility {
 				: this.structure(true, Math.floorDiv(this.centerX, 8), Math.floorDiv(this.centerZ, 8), parts[1]);
 			case "biome" -> this.biome(false, parts[1]);
 			case "nether_biome" -> !this.probe.hasNether() ? Need.NONE : this.biome(true, parts[1]);
+			case "sculk" -> this.sculkPatch();
+			case "piece" -> {
+				int split = parts[1].lastIndexOf(':');
+				yield this.piece(parts[1].substring(0, split), parts[1].substring(split + 1));
+			}
 			case "brush_loot" -> {
 				String[] loot = parts[1].split(":");
 				yield this.brushLoot(loot[0] + ":" + loot[1], Identifier.fromNamespaceAndPath(loot[2], loot[3]), Integer.parseInt(loot[4]));
@@ -434,8 +458,8 @@ public final class Feasibility {
 		if (wanted == null) {
 			return new Need(UNREACHABLE, what + " (not in this game version)");
 		}
-		// The radius is in placement grid cells, which are at least 12 chunks for everything looked up here.
-		int cells = Math.max(2, this.maxSide / 2 / (12 * 16) + 2);
+		// The radius is in placement grid cells: 30-odd chunks for a village, a single chunk for buried treasure or a mineshaft.
+		int cells = Math.max(2, this.maxSide / 2 / (this.spacing(inNether, wanted) * 16) + 2);
 		BlockPos pos = this.probe.nearestStructure(inNether, wanted, cx, cz, cells);
 		if (pos == null) {
 			return new Need(UNREACHABLE, what + " (none in range)");
@@ -447,12 +471,169 @@ public final class Feasibility {
 		return this.limit(side, what + " " + distance + " blocks from the centre");
 	}
 
+	/** The smallest placement grid among the structure sets that can produce one of these, in chunks. */
+	private int spacing(final boolean inNether, final HolderSet<Structure> wanted) {
+		ServerLevel level = inNether ? this.server.getLevel(Level.NETHER) : this.overworld;
+		int best = Integer.MAX_VALUE;
+		if (level != null) {
+			for (Holder<StructureSet> set : level.getChunkSource().getGeneratorState().possibleStructureSets()) {
+				if (set.value().structures().stream().anyMatch(entry -> wanted.contains(entry.structure()))) {
+					best = Math.min(best, set.value().placement() instanceof RandomSpreadStructurePlacement spread ? spread.spacing() : 12);
+				}
+			}
+		}
+		return best == Integer.MAX_VALUE ? 12 : Math.max(1, best);
+	}
+
+	/** Chunks within reach where one of these structures may start, nearest first. Only grid-placed structures. */
+	private List<ChunkPos> candidates(final List<Holder<Structure>> wanted) {
+		List<ChunkPos> out = new ArrayList<>();
+		int reach = this.maxSide / 2;
+		ChunkGeneratorStructureState state = this.overworld.getChunkSource().getGeneratorState();
+		for (Holder<StructureSet> set : state.possibleStructureSets()) {
+			if (set.value().structures().stream().anyMatch(entry -> wanted.contains(entry.structure()))
+				&& set.value().placement() instanceof RandomSpreadStructurePlacement spread) {
+				int spacing = spread.spacing();
+				int cells = reach / (spacing * 16) + 1;
+				int cellX = Math.floorDiv(this.centerX >> 4, spacing);
+				int cellZ = Math.floorDiv(this.centerZ >> 4, spacing);
+				for (int dz = -cells; dz <= cells; dz++) {
+					for (int dx = -cells; dx <= cells; dx++) {
+						ChunkPos chunk = spread.getPotentialStructureChunk(state.getLevelSeed(), (cellX + dx) * spacing, (cellZ + dz) * spacing);
+						if (this.chunkDistance(chunk) <= reach + BRUSH_MARGIN) {
+							out.add(chunk);
+						}
+					}
+				}
+			}
+		}
+		out.sort(Comparator.comparingInt(this::chunkDistance));
+		return out;
+	}
+
+	private int chunkDistance(final ChunkPos chunk) {
+		return Math.max(Math.abs(chunk.getMiddleBlockX() - this.centerX), Math.abs(chunk.getMiddleBlockZ() - this.centerZ));
+	}
+
+	// ---- one piece of a structure ----
+
+	/**
+	 * A structure built from optional parts does not always have the part that matters: an outpost only sometimes has a
+	 * cage. The structures in reach are laid out (not built) and their parts looked through.
+	 */
+	private Need piece(final String structureSpec, final String part) {
+		if (!this.countBlocks || !(this.probe instanceof WorldProbe.Live)) {
+			return this.structure(false, this.centerX, this.centerZ, structureSpec);
+		}
+		String what = structureSpec.replace("minecraft:", "").replace('_', ' ') + " with a " + part;
+		List<Holder<Structure>> wanted = this.holders(Registries.STRUCTURE, structureSpec);
+		int best = UNREACHABLE;
+		int structures = 0;
+		for (ChunkPos candidate : this.candidates(wanted)) {
+			if (best != UNREACHABLE && 2 * (this.chunkDistance(candidate) - BRUSH_MARGIN) > best) {
+				break;
+			}
+			ChunkAccess startChunk = this.overworld.getChunkSource().getChunk(candidate.x(), candidate.z(), ChunkStatus.STRUCTURE_STARTS, true);
+			if (startChunk == null) {
+				continue;
+			}
+			for (Holder<Structure> structure : wanted) {
+				StructureStart start = startChunk.getStartForStructure(structure.value());
+				if (start == null || !start.isValid()) {
+					continue;
+				}
+				structures++;
+				for (StructurePiece piece : start.getPieces()) {
+					if (piece instanceof PoolElementStructurePiece pool && pool.getElement().toString().contains(part)) {
+						BlockPos middle = piece.getBoundingBox().getCenter();
+						best = Math.min(best, sideFor(middle.getX() - this.centerX, middle.getZ() - this.centerZ));
+					}
+				}
+			}
+		}
+		if (best == UNREACHABLE) {
+			return new Need(UNREACHABLE, what + " (none among the " + structures + " in range)");
+		}
+		return this.limit(best, what + ", " + best / 2 + " blocks from the centre");
+	}
+
+	// ---- sculk ----
+
+	/**
+	 * Deep dark on the biome map is not yet a place with a shrieker and a catalyst in it. A patch of sculk is: where
+	 * the world made none of its own, {@link Plants} puts one of each on the first patch. So the deep dark in reach is
+	 * generated, nearest first, until a chunk holds a patch.
+	 */
+	private Need sculkPatch() {
+		if (!this.countBlocks || !(this.probe instanceof WorldProbe.Live)) {
+			return this.biome(false, "minecraft:deep_dark");
+		}
+		Holder<Biome> deepDark = this.holders(Registries.BIOME, "minecraft:deep_dark").stream().findFirst().orElse(null);
+		int reach = this.maxSide / 2;
+		Map<Long, Holder<Biome>[]> cache = this.shared.biomes.computeIfAbsent(false, k -> new HashMap<>());
+		List<ChunkPos> chunks = new ArrayList<>();
+		for (int gz = Math.floorDiv(this.centerZ - reach, BIOME_STEP); gz <= Math.floorDiv(this.centerZ + reach, BIOME_STEP); gz++) {
+			for (int gx = Math.floorDiv(this.centerX - reach, BIOME_STEP); gx <= Math.floorDiv(this.centerX + reach, BIOME_STEP); gx++) {
+				// The first sample height is the deep one.
+				if (this.column(false, cache, gx, gz)[0].equals(deepDark)) {
+					chunks.add(new ChunkPos((gx * BIOME_STEP) >> 4, (gz * BIOME_STEP) >> 4));
+				}
+			}
+		}
+		if (chunks.isEmpty()) {
+			return new Need(UNREACHABLE, "a sculk patch (no deep dark in range)");
+		}
+		chunks.sort(Comparator.comparingInt(this::chunkDistance));
+		int looked = 0;
+		for (ChunkPos pos : chunks) {
+			if (looked++ >= SCULK_CHUNKS) {
+				break;
+			}
+			ChunkAccess chunk = this.overworld.getChunkSource().getChunk(pos.x(), pos.z(), ChunkStatus.FEATURES, true);
+			if (chunk == null) {
+				continue;
+			}
+			int[] found = new int[3];
+			ChunkStash stash = chunk.getAttached(ChunkStash.TYPE);
+			if (stash != null) {
+				for (ChunkStash.Section section : stash.sections()) {
+					countSculk(section.states(), found);
+				}
+			} else {
+				for (LevelChunkSection section : chunk.getSections()) {
+					if (!section.hasOnlyAir()) {
+						countSculk(section.getStates(), found);
+					}
+				}
+			}
+			if (found[0] >= Plants.PATCH || (found[1] > 0 && found[2] > 0)) {
+				int side = sideFor(pos.getMiddleBlockX() - this.centerX, pos.getMiddleBlockZ() - this.centerZ);
+				return this.limit(side, "a sculk patch " + side / 2 + " blocks from the centre");
+			}
+		}
+		return new Need(UNREACHABLE, "a sculk patch (none in the " + Math.min(looked, chunks.size()) + " chunks of deep dark looked at)");
+	}
+
+	/** Adds to {sculk, shriekers that can summon, catalysts}. */
+	private static void countSculk(final PalettedContainer<BlockState> states, final int[] found) {
+		states.count((state, count) -> {
+			if (state.is(Blocks.SCULK)) {
+				found[0] += count;
+			} else if (state.is(Blocks.SCULK_SHRIEKER) && state.getValue(SculkShriekerBlock.CAN_SUMMON)) {
+				found[1] += count;
+			} else if (state.is(Blocks.SCULK_CATALYST)) {
+				found[2] += count;
+			}
+		});
+	}
+
 	// ---- loot hidden in suspicious sand and gravel ----
 
 	/**
 	 * A structure being in reach does not mean its loot is: a warm ocean ruin has a few suspicious sand blocks and each
 	 * holds a sniffer egg one time in fifteen. What each block holds was fixed when the world was made, so the ruins in
-	 * reach are generated, nearest first, and every suspicious block in them is rolled.
+	 * reach are generated, nearest first, and every suspicious block in them is rolled. Where {@link Tips} promises
+	 * the item by every Nth block brushed, enough blocks of the right kind do as well as lucky ones.
 	 */
 	private Need brushLoot(final String structureSpec, final Identifier item, final int count) {
 		if (!this.countBlocks || !(this.probe instanceof WorldProbe.Live)) {
@@ -476,40 +657,32 @@ public final class Feasibility {
 		private final List<Holder<Structure>> wanted;
 		private final Identifier item;
 		/** Chunks where one of the structures may start, nearest first. */
-		private final List<ChunkPos> candidates = new ArrayList<>();
+		private final List<ChunkPos> candidates;
 		private final Set<Long> scannedChunks = new HashSet<>();
 		/** The world size at which each block found so far comes into reach, ascending. */
 		final List<Integer> sides = new ArrayList<>();
+		/** The same for every block that a tip counts towards this item, whatever it holds. */
+		private final List<Integer> hosts = new ArrayList<>();
+		/** How many such blocks it takes per item, or 0 when nothing is promised. */
+		private int every;
 		int structures;
 		private int next;
 
 		BrushScan(final String structureSpec, final Identifier item) {
 			this.wanted = Feasibility.this.holders(Registries.STRUCTURE, structureSpec);
 			this.item = item;
-			int reach = Feasibility.this.maxSide / 2;
-			ChunkGeneratorStructureState state = Feasibility.this.overworld.getChunkSource().getGeneratorState();
-			for (Holder<StructureSet> set : state.possibleStructureSets()) {
-				if (set.value().structures().stream().anyMatch(entry -> this.wanted.contains(entry.structure()))
-					&& set.value().placement() instanceof RandomSpreadStructurePlacement spread) {
-					int spacing = spread.spacing();
-					int cells = reach / (spacing * 16) + 1;
-					int cellX = Math.floorDiv(Feasibility.this.centerX >> 4, spacing);
-					int cellZ = Math.floorDiv(Feasibility.this.centerZ >> 4, spacing);
-					for (int dz = -cells; dz <= cells; dz++) {
-						for (int dx = -cells; dx <= cells; dx++) {
-							ChunkPos chunk = spread.getPotentialStructureChunk(state.getLevelSeed(), (cellX + dx) * spacing, (cellZ + dz) * spacing);
-							if (this.distance(chunk) <= reach + BRUSH_MARGIN) {
-								this.candidates.add(chunk);
-							}
-						}
-					}
-				}
-			}
-			this.candidates.sort(Comparator.comparingInt(this::distance));
+			this.candidates = Feasibility.this.candidates(this.wanted);
 		}
 
 		private int distance(final ChunkPos chunk) {
-			return Math.max(Math.abs(chunk.getMiddleBlockX() - Feasibility.this.centerX), Math.abs(chunk.getMiddleBlockZ() - Feasibility.this.centerZ));
+			return Feasibility.this.chunkDistance(chunk);
+		}
+
+		/** The size that holds this many so far, by luck or by promise, whichever comes first. */
+		private int have(final int count) {
+			int lucky = this.sides.size() >= count ? this.sides.get(count - 1) : UNREACHABLE;
+			int promised = this.every > 0 && this.hosts.size() >= this.every * count ? this.hosts.get(this.every * count - 1) : UNREACHABLE;
+			return Math.min(lucky, promised);
 		}
 
 		/** The world size that holds this many, or UNREACHABLE. Looks no further than it has to. */
@@ -517,13 +690,14 @@ public final class Feasibility {
 			while (this.next < this.candidates.size()) {
 				ChunkPos candidate = this.candidates.get(this.next);
 				// Nothing in a structure further out than this can come into reach before the ones already found.
-				if (this.sides.size() >= count && 2 * (this.distance(candidate) - BRUSH_MARGIN) > this.sides.get(count - 1)) {
+				int have = this.have(count);
+				if (have != UNREACHABLE && 2 * (this.distance(candidate) - BRUSH_MARGIN) > have) {
 					break;
 				}
 				this.next++;
 				this.scan(candidate);
 			}
-			return this.sides.size() >= count ? this.sides.get(count - 1) : UNREACHABLE;
+			return this.have(count);
 		}
 
 		private void scan(final ChunkPos candidate) {
@@ -548,6 +722,7 @@ public final class Feasibility {
 				}
 			}
 			this.sides.sort(Comparator.naturalOrder());
+			this.hosts.sort(Comparator.naturalOrder());
 		}
 
 		private void scanChunk(final ServerLevel level, final int cx, final int cz) {
@@ -574,11 +749,17 @@ public final class Feasibility {
 				if (table == null || seed == 0L || !tag.getStringOr("id", "").equals("minecraft:brushable_block")) {
 					continue;
 				}
+				int side = sideFor(tag.getIntOr("x", 0) - Feasibility.this.centerX, tag.getIntOr("z", 0) - Feasibility.this.centerZ);
+				Tips.Tip tip = table.getNamespace().equals(Identifier.DEFAULT_NAMESPACE) ? Tips.promising(this.item, table.getPath()) : null;
+				if (tip != null) {
+					this.every = tip.every();
+					this.hosts.add(side);
+				}
 				LootTable loot = level.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, table));
 				LootParams params = new LootParams.Builder(level).create(LootContextParamSets.EMPTY);
 				for (ItemStack stack : loot.getRandomItems(params, seed)) {
 					if (BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(this.item)) {
-						this.sides.add(sideFor(tag.getIntOr("x", 0) - Feasibility.this.centerX, tag.getIntOr("z", 0) - Feasibility.this.centerZ));
+						this.sides.add(side);
 					}
 				}
 			}
@@ -631,23 +812,37 @@ public final class Feasibility {
 		// Sample points sit on a fixed world grid, not one relative to the centre, so nearby centres reuse them.
 		for (int gz = Math.floorDiv(cz - reach, BIOME_STEP); gz <= Math.floorDiv(cz + reach, BIOME_STEP); gz++) {
 			for (int gx = Math.floorDiv(cx - reach, BIOME_STEP); gx <= Math.floorDiv(cx + reach, BIOME_STEP); gx++) {
-				int x = gx * BIOME_STEP;
-				int z = gz * BIOME_STEP;
-				Holder<Biome>[] column = cache.computeIfAbsent(((long)gx << 32) | (gz & 0xFFFFFFFFL), k -> {
-					@SuppressWarnings("unchecked")
-					Holder<Biome>[] sampled = new Holder[heights.length];
-					for (int i = 0; i < heights.length; i++) {
-						sampled[i] = this.probe.biome(inNether, QuartPos.fromBlock(x), QuartPos.fromBlock(heights[i]), QuartPos.fromBlock(z));
+				Holder<Biome>[] column = this.column(inNether, cache, gx, gz);
+				int side = Math.max(1, sideFor(gx * BIOME_STEP - cx, gz * BIOME_STEP - cz));
+				for (int i = 0; i < heights.length; i++) {
+					String group = roomy(column[i]);
+					if (group == null
+						|| group.equals(roomy(this.column(inNether, cache, gx + 1, gz)[i]))
+						&& group.equals(roomy(this.column(inNether, cache, gx, gz + 1)[i]))
+						&& group.equals(roomy(this.column(inNether, cache, gx + 1, gz + 1)[i]))) {
+						sides.merge(column[i], side, Math::min);
 					}
-					return sampled;
-				});
-				int side = Math.max(1, sideFor(x - cx, z - cz));
-				for (Holder<Biome> biome : column) {
-					sides.merge(biome, side, Math::min);
 				}
 			}
 		}
 		return sides;
+	}
+
+	/** The biomes at one point of the sample grid, one per sample height. */
+	private Holder<Biome>[] column(final boolean inNether, final Map<Long, Holder<Biome>[]> cache, final int gx, final int gz) {
+		int[] heights = inNether ? NETHER_BIOME_HEIGHTS : OVERWORLD_BIOME_HEIGHTS;
+		return cache.computeIfAbsent(((long)gx << 32) | (gz & 0xFFFFFFFFL), k -> {
+			@SuppressWarnings("unchecked")
+			Holder<Biome>[] sampled = new Holder[heights.length];
+			for (int i = 0; i < heights.length; i++) {
+				sampled[i] = this.probe.biome(inNether, QuartPos.fromBlock(gx * BIOME_STEP), QuartPos.fromBlock(heights[i]), QuartPos.fromBlock(gz * BIOME_STEP));
+			}
+			return sampled;
+		});
+	}
+
+	private static @Nullable String roomy(final Holder<Biome> biome) {
+		return biome.unwrapKey().map(key -> ROOMY_BIOMES.get(key.identifier().getPath())).orElse(null);
 	}
 
 	// ---- shared ----

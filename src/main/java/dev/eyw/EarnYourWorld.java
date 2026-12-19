@@ -26,6 +26,7 @@ public class EarnYourWorld implements ModInitializer {
 		ServerLevelEvents.LOAD.register((server, level) -> {
 			if (level.dimension() == Level.OVERWORLD) {
 				Runtime.publish(level.getDataStorage().get(EywState.TYPE));
+				Plants.load(level.getDataStorage().get(EywState.TYPE));
 			}
 		});
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -40,6 +41,7 @@ public class EarnYourWorld implements ModInitializer {
 			Sync.clear();
 			Effects.clear();
 			Homecoming.clear();
+			Plants.clear();
 		});
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> Revealer.onChunkLoad(level, chunk));
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> EdgeLiquid.onChunkLoad(level, chunk));
@@ -49,6 +51,8 @@ public class EarnYourWorld implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(Border::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Effects::tick);
 		ServerTickEvents.END_SERVER_TICK.register(Homecoming::tick);
+		ServerTickEvents.END_SERVER_TICK.register(Plants::tick);
+		Tips.register();
 		Homecoming.register();
 		HomeLectern.register();
 		LeafDecay.register();
