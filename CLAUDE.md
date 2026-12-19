@@ -132,8 +132,8 @@ so each size contains the previous one.
   Structures stand in for their loot: `Tips` makes the chance items certain, so that is now sound for the items it lists.
   `brush_loot`, `piece` and `sculk` generate what is in reach and look (full analysis only; the quick form and
   `SeedScout` still go by the structure or biome).
-- `eyw/seeds.json` holds only two seeds, from a quick 26.4 sweep of 30,000 (about 1 hit in 15,000 under the stricter
-  table, against 1 in 3,000 before; too few to trust the rate). It needs a long `scripts/sweep.py` run. The 26.3 list
+- `eyw/seeds.json` holds 183 seeds for 26.4, each checked in a real world, from a sweep of about 975,000
+  (roughly 1 kept per 5,300 scanned; about two in three scout hits survive the real-world check). The 26.3 list
   is in git history (`main` before the port). A new underground biome must be added to `SeedScout.CAVE_BIOMES`, or
   the scout looks for it on the surface and rejects every seed.
 - Ported to 26.4 from compile errors, the server tests, one `runServer` world and the client game test. In the client
